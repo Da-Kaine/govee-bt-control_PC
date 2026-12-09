@@ -73,3 +73,19 @@ You can capture the bluetooth traffic from your android device and old one works
 See these links for more information:
 - [How to capture Bluetooth packets on Android 4.4](https://www.nowsecure.com/blog/2017/02/07/bluetooth-packet-capture-on-android-4-4/)
 - [How to capture Bluetooth traffic from and to an Android Device?](https://support.honeywellaidc.com/s/article/How-to-capture-Bluetooth-traffic-from-and-to-an-Android-Device)
+
+## Last used device
+
+RGB-PC remembers the device you last connected to. The record (`deviceId`, `deviceName`, `lastUsed`, `uses`, `autoConnect`, `hideUnsupported`) lives in a single JSON file, `lastDevice.json`, inside the app's userData directory (where Electron stores app data; set `RGB_USER_DATA` to point persistence elsewhere, e.g. for tests). Writes are atomic, so the record survives app restarts and the connect count (`uses`) increments on every successful connect.
+
+- **Auto-connect**: when the Bluetooth device chooser fires and the remembered device is in the scan list, the main process picks it immediately — no click needed. Toggle it with the *Auto-connect* checkbox; the main process logs `AUTOCONNECT <deviceId>` when it fires. If the chooser request is rejected, `AUTOCONNECT REJECTED <message>` is printed and the manual SCAN path keeps working.
+- **CONNECT LAST**: the "Last used" bar above the scan table shows the remembered device's name, id, last-used time, and connect count. Clicking **CONNECT LAST** arms the auto-connect attempt and starts a scan, which connects the remembered device.
+- **Auto-hide + show-hidden toggle**: by default the scan table shows only named devices whose advertised name matches a supported family (ihoment / H61 / H619E / H3120 / Govee / BPPR / GLXY / BAWO / Anudio / Sunlight*); unnamed entries and unsupported devices are hidden. The hidden count is shown and a "show N hidden" toggle reveals the hidden rows; unchecking *Hide unsupported* makes everything visible. The remembered device carries a `LAST` marker in the table.
+
+Verify the feature set with the harness (from the project root):
+
+```
+node node_modules/electron/cli.js scripts/harness-lastdevice.cjs
+```
+
+Exit 0 means every check passed; the run prints each `CHECK {...}` line and a final `{"allOk":...}` summary.
