@@ -11,6 +11,9 @@ const TRAY_TEST = process.argv.includes('--traytest')
 const path = require('path')
 const fs = require('fs')
 const ipcMain = require('electron').ipcMain;
+// Last-device + auto-connect store (SPEC-FEATURES.md F1-F4). webpack transpiles the
+// main process, so a plain CommonJS require is fine here.
+const deviceStore = require('./deviceStore')
 
 const MOCK = process.argv.includes('--mock')
 const MOCK_LOG = (process.argv.find(a => a.startsWith('--mocklog=')) || '').split('=')[1] || null
@@ -23,6 +26,9 @@ protocol.registerSchemesAsPrivileged([
 let listeners = {
   deviceSelected: null
 }
+// One-shot flag: ipcMain.on('armAutoConnect') marks the NEXT select-bluetooth-device
+// event as an explicit auto-connect attempt (the renderer's CONNECT LAST button).
+let armAutoConnectOnce = false
 async function createWindow() {
   // Create the browser window.
   const win = new BrowserWindow({
@@ -40,8 +46,23 @@ async function createWindow() {
   win.webContents.on('select-bluetooth-device', (event, deviceList, callback) => {
     event.preventDefault()
     listeners.deviceSelected = callback
-    win.webContents.send("deviceList", deviceList);
-
+    // F4: send only supported, named devices; report how many were hidden.
+    const record = deviceStore.load()
+    const { visible, hidden } = deviceStore.filterDevices(deviceList, record)
+    win.webContents.send('deviceList', visible)
+    win.webContents.send('hiddenCount', hidden.length)
+    // F2: auto-pick the remembered device when it is in the list. pickAuto already
+    // returns null when autoConnect is falsy, the record is null, or the id is absent.
+    // The armed flag makes the next event an explicit attempt; it is consumed here.
+    const auto = deviceStore.pickAuto(deviceList, record)
+    const armed = armAutoConnectOnce
+    armAutoConnectOnce = false
+    if (auto && (armed || record.autoConnect)) {
+      console.log('AUTOCONNECT ' + auto)
+      callback(auto)
+    }
+    // Otherwise the callback stays pending: the renderer's Connect button uses the
+    // existing ipcMain.on('deviceSelected') path.
   })
   ipcMain.handle('isMock', () => MOCK)
   ipcMain.on('mockLog', (event, line) => {
@@ -49,6 +70,32 @@ async function createWindow() {
   })
   ipcMain.on('deviceSelected', (event, deviceId) => {
     listeners.deviceSelected(deviceId); //reference to callback of win.webContents.on('select-bluetooth-device'...)   
+  })
+  // F1: every connect records the device; `uses` increments on the existing record.
+  ipcMain.handle('getLastDevice', () => deviceStore.load())
+  ipcMain.on('rememberDevice', (event, payload) => {
+    const deviceId = payload && payload.deviceId
+    if (!deviceId) return
+    const prev = deviceStore.load()
+    const uses = (prev && Number(prev.uses)) || 0
+    deviceStore.save({
+      deviceId,
+      deviceName: payload.deviceName,
+      uses: uses + 1,
+      lastUsed: new Date().toISOString(),
+    })
+  })
+  // Scan settings, defaults true/true when no record exists yet.
+  ipcMain.handle('getScanSettings', () => {
+    const record = deviceStore.load()
+    return {
+      autoConnect: record && record.autoConnect !== undefined ? record.autoConnect : true,
+      hideUnsupported: record && record.hideUnsupported !== undefined ? record.hideUnsupported : true,
+    }
+  })
+  ipcMain.handle('setScanSettings', (event, patch) => deviceStore.save(patch || {}))
+  ipcMain.on('armAutoConnect', () => {
+    armAutoConnectOnce = true
   })
   // Notification-area icon: left-click toggles the light trigger (video sync).
   const tray = createTray({ getWindow: () => win, isTest: TRAY_TEST })
