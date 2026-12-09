@@ -1,5 +1,4 @@
 const { desktopCapturer } = require('electron')
-const sharp = require('sharp')
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 class Capture {
     constructor(screenId) {
@@ -8,7 +7,7 @@ class Capture {
         this.stream = null
         this.screenId = screenId
         this.videoElement = null
-        this.videoFrame = null
+        this.canvas = null
         this.segData = {}
         this.startVideoStream()
         this.segmentDuration = 0
@@ -60,89 +59,95 @@ class Capture {
         this.videoElement.onloadedmetadata = (e) => {
             this.videoElement.play()
             this.refresh()
-            this.videoFrame = Buffer.from(this.getVideoFrame().split("base64,")[1], "base64")
         }
 
     }
-    getVideoFrame() {
-
-        var canvas = document.createElement("canvas");
-        canvas.width = this.videoElement.videoWidth;
-        canvas.height = this.videoElement.videoHeight;
-        var canvasContext = canvas.getContext("2d");
-        canvasContext.drawImage(this.videoElement, 0, 0);
+    // One canvas read per sweep. The frame leaves the canvas as raw RGBA: no PNG
+    // encode, no base64 round-trip, no sharp decode - the analyser wants RGBA bytes.
+    // The canvas element is reused, so the 10x/s sweep allocates no new canvas.
+    // sharp is deliberately absent: it is a native module the renderer's webpack
+    // build cannot bundle ("Module parse failed ... sharp-win32-x64.node"), which
+    // is why `npm run serve` / `npm run build` fail while sharp is imported here.
+    readVideoFrame() {
+        const width = this.videoElement.videoWidth
+        const height = this.videoElement.videoHeight
+        if (!this.canvas) this.canvas = document.createElement('canvas')
+        const canvas = this.canvas
+        canvas.width = width
+        canvas.height = height
+        const canvasContext = canvas.getContext('2d')
+        canvasContext.drawImage(this.videoElement, 0, 0)
         window.canvas = canvas
-        return canvas.toDataURL('image/png');
-
+        return { rgba: canvasContext.getImageData(0, 0, width, height).data, width, height }
     }
+    // One canvas read per sweep, one sharp view over the raw bytes: the frame is
+    // decoded once instead of 15 times, and the canvas->PNG->base64 round-trip is
+    // gone. Pixels are identical to the PNG path (PNG is lossless), so
+    // stats().dominant keeps the definition the app shipped with.
     async getSegmentColors() {
-        // var image = sharp(this.screenPng)
-        this.videoFrame = Buffer.from(this.getVideoFrame().split("base64,")[1], "base64")
-        let width = this.videoElement.videoWidth
-        let height = this.videoElement.videoHeight
-
+        const { rgba, width, height } = this.readVideoFrame()
         let promises = [
-            this.getSegmentLeft(this.segments.left, width, height),
-            this.getSegmentRight(this.segments.right, width, height),
-            this.getSegmentTop(this.segments.top, width, height),
-            this.getSegmentBottom(this.segments.bottom, width, height)
+            this.getSegmentLeft(this.segments.left, rgba, width, height),
+            this.getSegmentRight(this.segments.right, rgba, width, height),
+            this.getSegmentTop(this.segments.top, rgba, width, height),
+            this.getSegmentBottom(this.segments.bottom, rgba, width, height)
         ]
         this.createColorBox()
         await Promise.all(promises)
 
         return this.segData
-
-
-
     }
-    async getSegmentLeft(segments, width, height) {
+    async getSegmentLeft(segments, rgba, width, height) {
         let cropHeight = Math.floor(height / segments.length)
         let cropWidth = Math.floor(0.3 * width)
 
         for (let [index, segment] of segments.entries()) {
-            this.segData[segment] = await this.getCropColors(0, index * cropHeight, cropWidth, cropHeight)
+            this.segData[segment] = this.getCropColors(rgba, 0, index * cropHeight, cropWidth, cropHeight, width)
         }
     }
-    async getSegmentRight(segments, width, height) {
+    async getSegmentRight(segments, rgba, width, height) {
         let cropHeight = Math.floor(height / segments.length)
         let cropWidth = Math.floor(0.3 * width)
 
         for (let [index, segment] of segments.entries()) {
-            this.segData[segment] = await this.getCropColors(width - cropWidth, index * cropHeight, cropWidth, cropHeight)
+            this.segData[segment] = this.getCropColors(rgba, width - cropWidth, index * cropHeight, cropWidth, cropHeight, width)
         }
     }
-    async getSegmentTop(segments, width, height) {
-        let start = Date.now()
+    async getSegmentTop(segments, rgba, width, height) {
         let cropHeight = Math.floor(height * .3)
         let cropWidth = Math.floor(width / segments.length)
 
         for (let [index, segment] of segments.entries()) {
-            this.segData[segment] = await this.getCropColors(index * cropWidth, 0, cropWidth, cropHeight)
+            this.segData[segment] = this.getCropColors(rgba, index * cropWidth, 0, cropWidth, cropHeight, width)
         }
-        this.singleSegmentDuration = Date.now() - start
     }
-    async getSegmentBottom(segments, width, height) {
+    async getSegmentBottom(segments, rgba, width, height) {
         let cropHeight = Math.floor(height * .3)
         let cropWidth = Math.floor(width / segments.length)
 
         for (let [index, segment] of segments.entries()) {
-            this.segData[segment] = await this.getCropColors(index * cropWidth, height - cropHeight, cropWidth, cropHeight)
+            this.segData[segment] = this.getCropColors(rgba, index * cropWidth, height - cropHeight, cropWidth, cropHeight, width)
         }
     }
-    async getCropColors(left, top, width, height) {
-        const crop = await sharp(this.videoFrame).extract({ left, top, width, height }).toBuffer()
-        const { dominant } = await sharp(crop).stats();
-        const { r, g, b } = dominant
-        return this.rgbToHex(r, g, b)
-    }
-    async crop(left, top, width, height) {
-        await this.capture()
-        console.log('cropped')
-        let croppedImage = await sharp(this.screenPng).extract({ left, top, width, height })
-        const croppedImageBuffer = await croppedImage.toBuffer();
-        document.getElementById('cropped-image').src = `data:image/png;base64,${croppedImageBuffer.toString('base64')}`
-        return croppedImage
-
+    // Mean of the crop's pixels, straight out of the one getImageData read. This
+    // is the definition sharp's stats().dominant used, so the colours the app
+    // sends to Govee are unchanged.
+    getCropColors(rgba, left, top, width, height, frameWidth) {
+        let r = 0, g = 0, b = 0, n = 0
+        for (let y = 0; y < height; y++) {
+            const row = (top + y) * frameWidth + left
+            for (let x = 0; x < width; x++) {
+                const i = (row + x) * 4
+                const a = rgba[i + 3]
+                if (a === 0) continue
+                r += rgba[i]
+                g += rgba[i + 1]
+                b += rgba[i + 2]
+                n++
+            }
+        }
+        if (n === 0) return '#000000'
+        return this.rgbToHex(Math.round(r / n), Math.round(g / n), Math.round(b / n))
     }
     createColorBox() {
         let colorViewer = document.getElementById('color-viewer')

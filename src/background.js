@@ -3,9 +3,17 @@
 import { app, protocol, BrowserWindow } from 'electron'
 import { createProtocol } from 'vue-cli-plugin-electron-builder/lib'
 import installExtension, { VUEJS3_DEVTOOLS } from 'electron-devtools-installer'
+import createTray from './tray'
 const isDevelopment = process.env.NODE_ENV !== 'production'
+// --traytest opens the ipc hook a verification run uses to fire the tray click
+// handler; it is not set in normal runs.
+const TRAY_TEST = process.argv.includes('--traytest')
 const path = require('path')
+const fs = require('fs')
 const ipcMain = require('electron').ipcMain;
+
+const MOCK = process.argv.includes('--mock')
+const MOCK_LOG = (process.argv.find(a => a.startsWith('--mocklog=')) || '').split('=')[1] || null
 
 // Scheme must be registered before the app is ready
 protocol.registerSchemesAsPrivileged([
@@ -35,9 +43,15 @@ async function createWindow() {
     win.webContents.send("deviceList", deviceList);
 
   })
+  ipcMain.handle('isMock', () => MOCK)
+  ipcMain.on('mockLog', (event, line) => {
+    if (MOCK_LOG) fs.appendFileSync(MOCK_LOG, line + '\n')
+  })
   ipcMain.on('deviceSelected', (event, deviceId) => {
     listeners.deviceSelected(deviceId); //reference to callback of win.webContents.on('select-bluetooth-device'...)   
   })
+  // Notification-area icon: left-click toggles the light trigger (video sync).
+  const tray = createTray({ getWindow: () => win, isTest: TRAY_TEST })
 
   if (process.env.WEBPACK_DEV_SERVER_URL) {
     // Load the url of the dev server if in development mode
