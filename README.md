@@ -1,8 +1,8 @@
-# RGB-PC
+# govee-bt-control_PC
 
 ## Introduction
 
-RGB-PC is a bluetooth based client for Govee LED strips. This is based on reverse engineering the requests from android and translating them to PC. Thanks to [BeauJBurroughs/Govee-H6127-Reverse-Engineering](https://github.com/BeauJBurroughs/Govee-H6127-Reverse-Engineering) and [egold555/Govee-Reverse-Engineering](https://github.com/egold555/Govee-Reverse-Engineering)
+govee-bt-control_PC is a bluetooth based client for Govee LED strips. This is based on reverse engineering the requests from android and translating them to PC. Thanks to [BeauJBurroughs/Govee-H6127-Reverse-Engineering](https://github.com/BeauJBurroughs/Govee-H6127-Reverse-Engineering) and [egold555/Govee-Reverse-Engineering](https://github.com/egold555/Govee-Reverse-Engineering)
 
 <img width="1116" alt="image" src="https://user-images.githubusercontent.com/18010106/191063691-08d27f1a-8714-44f3-9e35-912833e3f391.png">
 
@@ -34,7 +34,7 @@ See the [releases page](https://github.com/ib0b/RGB-PC/releases)
 ## How to Use
 
 <ol>
-  <li>Open RGB-PC</li>
+  <li>Open govee-bt-control_PC</li>
   <li>Click scan, you should have a bluetooth enable PC/Laptop</li>
   <li>Connect to you govee device.</li>
   <li>A menu should appear with the settings of the led controller.</li>
@@ -76,7 +76,7 @@ See these links for more information:
 
 ## Last used device
 
-RGB-PC remembers the device you last connected to. The record (`deviceId`, `deviceName`, `lastUsed`, `uses`, `autoConnect`, `hideUnsupported`) lives in a single JSON file, `lastDevice.json`, inside the app's userData directory (where Electron stores app data; set `RGB_USER_DATA` to point persistence elsewhere, e.g. for tests). Writes are atomic, so the record survives app restarts and the connect count (`uses`) increments on every successful connect.
+govee-bt-control_PC remembers the device you last connected to. The record (`deviceId`, `deviceName`, `lastUsed`, `uses`, `autoConnect`, `hideUnsupported`) lives in a single JSON file, `lastDevice.json`, inside the app's userData directory (where Electron stores app data; set `RGB_USER_DATA` to point persistence elsewhere, e.g. for tests). Writes are atomic, so the record survives app restarts and the connect count (`uses`) increments on every successful connect.
 
 - **Auto-connect**: when the Bluetooth device chooser fires and the remembered device is in the scan list, the main process picks it immediately — no click needed. Toggle it with the *Auto-connect* checkbox; the main process logs `AUTOCONNECT <deviceId>` when it fires. If the chooser request is rejected, `AUTOCONNECT REJECTED <message>` is printed and the manual SCAN path keeps working.
 - **CONNECT LAST**: the "Last used" bar above the scan table shows the remembered device's name, id, last-used time, and connect count. Clicking **CONNECT LAST** arms the auto-connect attempt and starts a scan, which connects the remembered device.

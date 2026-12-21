@@ -41,7 +41,7 @@ export function buildMenuTemplate(state, { startStop, show, hide, quit }) {
     { label: 'Show window', click: show },
     { label: 'Hide window', click: hide },
     { type: 'separator' },
-    { label: 'Quit RGB-PC', click: quit },
+    { label: 'Quit govee-bt-control_PC', click: quit },
   ]
 }
 
@@ -70,7 +70,7 @@ export default function createTray({ getWindow, isTest = false, onSet = null }) 
   function setSync(on) {
     state.sync = !!on
     tray.setImage(iconPath(state.sync ? ICON.on : ICON.off))
-    tray.setToolTip(state.sync ? 'RGB-PC - light trigger ON' : 'RGB-PC - light trigger off')
+    tray.setToolTip(state.sync ? 'govee-bt-control_PC - light trigger ON' : 'govee-bt-control_PC - light trigger off')
     tray.setContextMenu(
       Menu.buildFromTemplate(
         buildMenuTemplate(state, {
@@ -103,7 +103,7 @@ export default function createTray({ getWindow, isTest = false, onSet = null }) 
   // No strip connected yet: say so in a balloon instead of silently doing nothing.
   ipcMain.on('trayNoStrip', () => {
     tray.displayBalloon({
-      title: 'RGB-PC light trigger',
+      title: 'govee-bt-control_PC light trigger',
       content: 'Connect a strip in the app first, then click the tray icon.',
     })
   })

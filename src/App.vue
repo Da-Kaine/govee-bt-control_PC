@@ -1,6 +1,6 @@
 <template>
   <div class="container mt-4">
-    <h1 class="text-center rainbow rainbow_text_animated">RGB-PC</h1>
+    <h1 class="text-center rainbow rainbow_text_animated">govee-bt-control_PC</h1>
 
     <img id="screenshot-image" src="" alt="" width="" height="" />
     <img id="cropped-image" src="" alt="" width="" height="" />

@@ -45,7 +45,7 @@ app.on('ready', () => {
     const t = createTray({
       getWindow: () => stubWin,
       isTest: true,
-      onSet: (on) => seen.push({ sync: on, tooltip: on ? 'RGB-PC - light trigger ON' : 'RGB-PC - light trigger off' }),
+      onSet: (on) => seen.push({ sync: on, tooltip: on ? 'govee-bt-control_PC - light trigger ON' : 'govee-bt-control_PC - light trigger off' }),
     })
     const iconOn = nativeImage.createFromPath(path.join(root, 'public', 'tray-on.png'))
     const iconOff = nativeImage.createFromPath(path.join(root, 'public', 'tray-off.png'))
@@ -66,11 +66,11 @@ app.on('ready', () => {
 
   t.toggle()
   check('click 1 -> renderer told to start', sent.length === 1 && sent[0].channel === 'tray-toggle' && sent[0].payload === true)
-  check('click 1 -> tray ON + ON tooltip', t.state.sync === true && seen[1].sync === true && seen[1].tooltip === 'RGB-PC - light trigger ON')
+  check('click 1 -> tray ON + ON tooltip', t.state.sync === true && seen[1].sync === true && seen[1].tooltip === 'govee-bt-control_PC - light trigger ON')
 
   t.toggle()
   check('click 2 -> renderer told to stop', sent[1] && sent[1].payload === false)
-  check('click 2 -> tray OFF + off tooltip', t.state.sync === false && seen[2].sync === false && seen[2].tooltip === 'RGB-PC - light trigger off')
+  check('click 2 -> tray OFF + off tooltip', t.state.sync === false && seen[2].sync === false && seen[2].tooltip === 'govee-bt-control_PC - light trigger off')
 
   // Renderer-reported state drives the tray, independent of clicks.
   ipcMain.emit('syncState', null, true)

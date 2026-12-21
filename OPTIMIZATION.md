@@ -1,4 +1,4 @@
-# RGB-PC — optimisation (fast-anything pass)
+# govee-bt-control_PC — optimisation (fast-anything pass)
 
 Working clone: `C:/Users/emory/fast-rgb-pc` (upstream `ib0b/RGB-PC`).
 `E:/project/rgb-pc-cc` is Claude Code's tree and is **not** touched here.

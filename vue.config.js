@@ -16,7 +16,7 @@ module.exports = defineConfig({
       nodeModulesPath: ['./node_modules'],
       builderOptions: {
         // options placed here will be merged with default configuration and passed to electron-builder
-        productName: "RGB-PC",
+        productName: "govee-bt-control_PC",
         win: {
           icon: "./rgb.ico",
           target: [

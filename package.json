@@ -1,8 +1,8 @@
 {
-  "name": "rgb",
-  "version": "1.0.0",
+  "name": "govee-bt-control-pc",
+  "version": "1.1.0",
   "private": true,
-  "description": "RGB-PC is a LED client for PC for Govee lights",
+  "description": "govee-bt-control_PC is a Bluetooth LED client for PC for Govee lights",
   "scripts": {
     "serve": "vue-cli-service serve",
     "build": "vue-cli-service build",
