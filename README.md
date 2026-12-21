@@ -2,7 +2,7 @@
 
 ## Introduction
 
-govee-bt-control_PC is a bluetooth based client for Govee LED strips. This is based on reverse engineering the requests from android and translating them to PC. Thanks to [BeauJBurroughs/Govee-H6127-Reverse-Engineering](https://github.com/BeauJBurroughs/Govee-H6127-Reverse-Engineering) and [egold555/Govee-Reverse-Engineering](https://github.com/egold555/Govee-Reverse-Engineering)
+govee-bt-control_PC 1.1.0 is a bluetooth based client for Govee LED strips. This is based on reverse engineering the requests from android and translating them to PC. Thanks to [BeauJBurroughs/Govee-H6127-Reverse-Engineering](https://github.com/BeauJBurroughs/Govee-H6127-Reverse-Engineering) and [egold555/Govee-Reverse-Engineering](https://github.com/egold555/Govee-Reverse-Engineering)
 
 <img width="1116" alt="image" src="https://user-images.githubusercontent.com/18010106/191063691-08d27f1a-8714-44f3-9e35-912833e3f391.png">
 
@@ -89,3 +89,16 @@ node node_modules/electron/cli.js scripts/harness-lastdevice.cjs
 ```
 
 Exit 0 means every check passed; the run prints each `CHECK {...}` line and a final `{"allOk":...}` summary.
+
+## Performance (measured 2026-12-20)
+
+Medians of 3 real runs per app, measured with pywinauto UIA Invoke (spawn → window title, SCAN button → first device row, connect click → connected marker):
+
+| Figure | Baseline RGB-PC 1.0.0 | govee-bt-control_PC 1.1.0 |
+|---|---|---|
+| Open (ms) | 5753 | 5950 |
+| Scan → first device (ms) | 8427 | 8688 |
+| Connect click (ms) | 7 | 6 |
+| Devices found | 16 | 15 |
+
+The rename did not change speed. Three caveats: with a saved `lastDevice.json` the new app auto-connects during scan (~21 s after scan start), so the connect click becomes a no-op; full BLE establishment is not what connect_ms measures — the baseline UI reported connected immediately once (~19 s for the real link), and the new app's marker is its `used N times` bookkeeping; and per-run BLE range spread moves the device count (baseline 9, 16, 17; renamed app 15, 16, 15).
