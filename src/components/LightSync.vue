@@ -148,7 +148,8 @@
 
 <script>
 import Capture from "../models/Capture";
-
+const isElectron = typeof window !== "undefined" && window.process && window.process.type;
+const ipcRenderer = isElectron ? window.require("electron").ipcRenderer : null;
 export default {
   props: {
     strip: {
@@ -179,12 +180,28 @@ export default {
     stopSync() {
       this.strip.stopSync();
       this.cap.stopStream();
+      if (ipcRenderer) ipcRenderer.send("syncState", false);
+    },
+
+    // Tray click handler entry point: on = start the trigger, off = stop it.
+    trayToggle(on) {
+      if (!on) {
+        if (this.cap) this.stopSync();
+        return;
+      }
+      if (this.strip.syncMode) return;
+      if (!this.screenId) {
+        if (!this.screens.length) return;
+        this.screenId = this.screens[0].id;
+      }
+      this.syncColors();
     },
 
     async syncColors() {
       this.cap = new Capture(this.screenId);
       window.cap = this.cap;
       this.updateSegments();
+      if (ipcRenderer) ipcRenderer.send("syncState", true);
 
       await this.strip.consumeSegData();
     },
@@ -235,6 +252,11 @@ export default {
   mounted() {
     this.loadSegments();
     this.getScreens();
+    if (ipcRenderer) {
+      ipcRenderer.on("tray-toggle", (event, on) => {
+        this.trayToggle(on);
+      });
+    }
   },
 };
 </script>

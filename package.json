@@ -1,8 +1,8 @@
 {
-  "name": "rgb",
-  "version": "1.0.0",
+  "name": "govee-bt-control-pc",
+  "version": "1.1.0",
   "private": true,
-  "description": "RGB-PC is a LED client for PC for Govee lights",
+  "description": "govee-bt-control_PC is a Bluetooth LED client for PC for Govee lights",
   "scripts": {
     "serve": "vue-cli-service serve",
     "build": "vue-cli-service build",
@@ -10,9 +10,7 @@
     "electron:build": "vue-cli-service electron:build",
     "publish": "vue-cli-service electron:build",
     "electron:serve": "vue-cli-service electron:serve",
-    "start": "vue-cli-service electron:serve",
-    "postinstall": "electron-builder install-app-deps",
-    "postuninstall": "electron-builder install-app-deps"
+    "start": "vue-cli-service electron:serve"
   },
   "main": "background.js",
   "dependencies": {
@@ -20,7 +18,6 @@
     "@simonwep/pickr": "^1.8.2",
     "bootstrap": "^5.2.0",
     "core-js": "^3.8.3",
-    "sharp": "^0.30.7",
     "vue": "^3.2.13",
     "vue-slider-component": "^4.1.0-beta.2"
   },
