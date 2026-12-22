@@ -5,7 +5,11 @@ import { createProtocol } from 'vue-cli-plugin-electron-builder/lib'
 import installExtension, { VUEJS3_DEVTOOLS } from 'electron-devtools-installer'
 const isDevelopment = process.env.NODE_ENV !== 'production'
 const path = require('path')
+const fs = require('fs')
 const ipcMain = require('electron').ipcMain;
+
+const MOCK = process.argv.includes('--mock')
+const MOCK_LOG = (process.argv.find(a => a.startsWith('--mocklog=')) || '').split('=')[1] || null
 
 // Scheme must be registered before the app is ready
 protocol.registerSchemesAsPrivileged([
@@ -34,6 +38,10 @@ async function createWindow() {
     listeners.deviceSelected = callback
     win.webContents.send("deviceList", deviceList);
 
+  })
+  ipcMain.handle('isMock', () => MOCK)
+  ipcMain.on('mockLog', (event, line) => {
+    if (MOCK_LOG) fs.appendFileSync(MOCK_LOG, line + '\n')
   })
   ipcMain.on('deviceSelected', (event, deviceId) => {
     listeners.deviceSelected(deviceId); //reference to callback of win.webContents.on('select-bluetooth-device'...)   

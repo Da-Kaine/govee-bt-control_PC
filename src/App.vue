@@ -49,6 +49,7 @@
 import LightControls from "./components/LightControls.vue";
 import LightSync from "./components/LightSync.vue";
 import Strip from "./models/Strip";
+import MockStrip from "./models/MockStrip";
 import state from "./state";
 
 //import ipcrender
@@ -79,10 +80,21 @@ export default {
       if (this.connected) return;
       state.device = device;
       this.connected = true;
+      if (device.mock) {
+        let strip = new MockStrip({ name: device.deviceName, id: device.deviceId });
+        window.strip = strip;
+        this.strip = strip;
+        return;
+      }
       ipcRenderer.send("deviceSelected", device.deviceId);
       // this.chooseDeviceCallback(device.deviceId);
     },
     async scan() {
+      const isMock = await ipcRenderer.invoke("isMock");
+      if (isMock) {
+        this.devices = [{ deviceName: "MOCK H619E", deviceId: "A4:C1:38:05:B4:F7", mock: true }];
+        return;
+      }
       let device = await navigator.bluetooth.requestDevice({
         // filters: [{ service: ["f000ffc0-0451-4000-b000-000000000000", "00010203-0405-0607-0809-0a0b0c0d1910", "00001800-0000-1000-8000-00805f9b34fb"] }]
         optionalServices: [
