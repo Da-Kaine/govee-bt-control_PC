@@ -1,4 +1,3 @@
-const { desktopCapturer } = require('electron')
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 class Capture {
     constructor(screenId) {
@@ -41,26 +40,46 @@ class Capture {
     }
     async startVideoStream() {
         if (this.stream != null) return
-        this.stream = await navigator.mediaDevices.getUserMedia({
-            audio: false,
-            video: {
-                mandatory: {
-                    chromeMediaSource: 'desktop',
-                    chromeMediaSourceId: this.screenId,
-                    // minWidth: 1280,
-                    maxWidth: 100,
-                    // minHeight: 720,
-                    // maxHeight: 1280
-                }
+        try {
+            if (this.screenId && this.screenId !== "web") {
+                // Electron desktopCapturer stream
+                this.stream = await navigator.mediaDevices.getUserMedia({
+                    audio: false,
+                    video: {
+                        mandatory: {
+                            chromeMediaSource: 'desktop',
+                            chromeMediaSourceId: this.screenId,
+                            maxWidth: 100,
+                        }
+                    }
+                })
+            } else if (navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
+                // Standard Web API for screen / window capture
+                this.stream = await navigator.mediaDevices.getDisplayMedia({
+                    video: { width: { max: 100 } },
+                    audio: false
+                })
+            } else if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                this.stream = await navigator.mediaDevices.getUserMedia({
+                    audio: false,
+                    video: true
+                })
             }
-        })
-        this.videoElement = document.querySelector('video')
-        this.videoElement.srcObject = this.stream
-        this.videoElement.onloadedmetadata = (e) => {
-            this.videoElement.play()
-            this.refresh()
+        } catch (e) {
+            console.error("Failed to start video stream", e)
+            return
         }
 
+        if (!this.stream) return
+
+        this.videoElement = document.querySelector('video')
+        if (this.videoElement) {
+            this.videoElement.srcObject = this.stream
+            this.videoElement.onloadedmetadata = () => {
+                this.videoElement.play()
+                this.refresh()
+            }
+        }
     }
     // One canvas read per sweep. The frame leaves the canvas as raw RGBA: no PNG
     // encode, no base64 round-trip, no sharp decode - the analyser wants RGBA bytes.
@@ -160,20 +179,6 @@ class Capture {
             colorViewer.appendChild(box);
         }
     }
-    capture() {
-        desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1920, height: 1080 } })
-            .then(sources => {
-                window.sources = sources
-                for (const source of sources) {
-                    this.screenshot = source.thumbnail.toDataURL()
-                    this.screenSource = source
-                    this.screenPng = source.thumbnail.toPNG()
-                    document.getElementById('screenshot-image').src = this.screenshot // The image to display the screenshot
-
-                }
-            })
-    }
-
     componentToHex(c) {
         var hex = c.toString(16);
         return hex.length == 1 ? "0" + hex : hex;

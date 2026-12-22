@@ -2,10 +2,6 @@
   <div class="container mt-4">
     <h1 class="text-center rainbow rainbow_text_animated">govee-bt-control_PC</h1>
 
-    <img id="screenshot-image" src="" alt="" width="" height="" />
-    <img id="cropped-image" src="" alt="" width="" height="" />
-   
-   
     <div class="help">
       <p>This software has been tested on H619E, your mileage may vary. This is not the offical control software and is no way associated with Govee. This software is provided as is with no gurantees and using it may void your warranty, please proceed with caution.
          <ul>
@@ -75,10 +71,12 @@ import Strip from "./models/Strip";
 import MockStrip from "./models/MockStrip";
 import state from "./state";
 
-//import ipcrender
-const ipcRenderer = require("electron").ipcRenderer;
-const shell = require("electron").shell;
-window.ipcRenderer = ipcRenderer;
+const isElectron = typeof window !== "undefined" && window.process && window.process.type;
+const ipcRenderer = isElectron ? window.require("electron").ipcRenderer : null;
+const shell = isElectron ? window.require("electron").shell : null;
+if (typeof window !== "undefined") {
+  window.ipcRenderer = ipcRenderer;
+}
 
 // === BEGIN PURE (the node probe in scratch extracts this block verbatim) ===
 // Renderer mirror of the main-process support rule, so the table's visible rows
@@ -193,17 +191,23 @@ export default {
   },
   methods: {
     openHelp() {
-      shell.openExternal("https://github.com/ib0b/RGB-PC");
+      if (shell) {
+        shell.openExternal("https://github.com/ib0b/RGB-PC");
+      } else {
+        window.open("https://github.com/ib0b/RGB-PC", "_blank");
+      }
     },
     async connect(device) {
       if (this.connected) return;
       state.device = device;
       this.connected = true;
       // F1: every connect records the device in the main-process store.
-      ipcRenderer.send("rememberDevice", {
-        deviceId: device.deviceId,
-        deviceName: device.deviceName,
-      });
+      if (ipcRenderer) {
+        ipcRenderer.send("rememberDevice", {
+          deviceId: device.deviceId,
+          deviceName: device.deviceName,
+        });
+      }
       this.refreshLastDevice();
       if (device.mock) {
         let strip = new MockStrip({ name: device.deviceName, id: device.deviceId });
@@ -211,12 +215,13 @@ export default {
         this.strip = strip;
         return;
       }
-      ipcRenderer.send("deviceSelected", device.deviceId);
+      if (ipcRenderer) ipcRenderer.send("deviceSelected", device.deviceId);
       // this.chooseDeviceCallback(device.deviceId);
     },
     async refreshLastDevice() {
       // The main process owns persistence and the `uses` counter, so read the
       // record back after each connect instead of mirroring the write here.
+      if (!ipcRenderer) return;
       const record = await ipcRenderer.invoke("getLastDevice");
       if (record && record.deviceId) this.lastDevice = record;
     },
@@ -252,18 +257,18 @@ export default {
       }
     },
     async scan() {
-      const isMock = await ipcRenderer.invoke("isMock");
+      const isMock = ipcRenderer ? await ipcRenderer.invoke("isMock") : false;
       if (isMock) {
         this.devices = MOCK_DEVICES.map((device) => ({ ...device }));
         return;
       }
       // F2: the scan opens the chooser, so arm the one-shot flag when
       // auto-connect is on; the main process then picks the remembered device.
-      if (this.autoConnect) ipcRenderer.send("armAutoConnect");
+      if (this.autoConnect && ipcRenderer) ipcRenderer.send("armAutoConnect");
       await this.runRequestDevice("SCAN");
     },
     async connectLast() {
-      const isMock = await ipcRenderer.invoke("isMock");
+      const isMock = ipcRenderer ? await ipcRenderer.invoke("isMock") : false;
       if (isMock) {
         if (!this.lastDevice || !this.lastDevice.deviceId) {
           this.logRejection("AUTOCONNECT", new Error("no remembered device to connect"));
@@ -284,19 +289,19 @@ export default {
       }
       // F3: arm the auto-pick, then run the same chooser SCAN uses. The main
       // process answers it with the remembered device, so no table click needed.
-      ipcRenderer.send("armAutoConnect");
+      if (ipcRenderer) ipcRenderer.send("armAutoConnect");
       await this.runRequestDevice("AUTOCONNECT");
     },
     async setAutoConnect(value) {
       const on = !!value;
       this.autoConnect = on;
-      const record = await ipcRenderer.invoke("setScanSettings", { autoConnect: on });
+      const record = ipcRenderer ? await ipcRenderer.invoke("setScanSettings", { autoConnect: on }) : null;
       this.applyScanSettings(record);
     },
     async setHideUnsupported(value) {
       const on = !!value;
       this.hideUnsupported = on;
-      const record = await ipcRenderer.invoke("setScanSettings", { hideUnsupported: on });
+      const record = ipcRenderer ? await ipcRenderer.invoke("setScanSettings", { hideUnsupported: on }) : null;
       this.applyScanSettings(record);
     },
     applyScanSettings(record) {
@@ -310,6 +315,7 @@ export default {
     },
   },
   async mounted() {
+    if (!ipcRenderer) return;
     ipcRenderer.on("deviceList", (event, devices) => {
       this.devices = devices;
     });

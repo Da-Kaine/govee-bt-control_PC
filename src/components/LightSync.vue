@@ -146,8 +146,10 @@
 
 <script>
 import Capture from "../models/Capture";
-import { desktopCapturer } from "electron";
-const ipcRenderer = require("electron").ipcRenderer;
+
+const isElectron = typeof window !== "undefined" && window.process && window.process.type;
+const ipcRenderer = isElectron ? window.require("electron").ipcRenderer : null;
+
 export default {
   props: {
     strip: {
@@ -178,7 +180,7 @@ export default {
     stopSync() {
       this.strip.stopSync();
       this.cap.stopStream();
-      ipcRenderer.send("syncState", false);
+      if (ipcRenderer) ipcRenderer.send("syncState", false);
     },
 
     // Tray click handler entry point: on = start the trigger, off = stop it.
@@ -199,7 +201,7 @@ export default {
       this.cap = new Capture(this.screenId);
       window.cap = this.cap;
       this.updateSegments();
-      ipcRenderer.send("syncState", true);
+      if (ipcRenderer) ipcRenderer.send("syncState", true);
 
       await this.strip.consumeSegData();
     },
@@ -230,18 +232,31 @@ export default {
       }
     },
     async getScreens() {
-      this.screens = await desktopCapturer.getSources({
-        types: ["screen"],
-        thumbnailSize: { width: 150, height: 150 },
-      });
+      const isElectron = typeof window !== "undefined" && window.process && window.process.type;
+      if (isElectron) {
+        try {
+          const { desktopCapturer } = window.require("electron");
+          this.screens = await desktopCapturer.getSources({
+            types: ["screen"],
+            thumbnailSize: { width: 150, height: 150 },
+          });
+        } catch (e) {
+          console.error("Failed to get electron desktop sources", e);
+        }
+      } else {
+        this.screens = [{ id: "web", name: "Browser Screen Capture" }];
+        this.screenId = "web";
+      }
     },
   },
   mounted() {
     this.loadSegments();
     this.getScreens();
-    ipcRenderer.on("tray-toggle", (event, on) => {
-      this.trayToggle(on);
-    });
+    if (ipcRenderer) {
+      ipcRenderer.on("tray-toggle", (event, on) => {
+        this.trayToggle(on);
+      });
+    }
   },
 };
 </script>
