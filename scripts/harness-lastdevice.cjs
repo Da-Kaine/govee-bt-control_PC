@@ -187,9 +187,54 @@ async function main() {
     try { return JSON.parse(fs.readFileSync(recordPath(), 'utf8')).deviceId === REMEMBERED } catch (e) { return false }
   })())
 
+  // ---- v1.1.1 legacy migration: rename moved userData %APPDATA%\rgb ->
+  // %APPDATA%\govee-bt-control-pc; migrate() copies the legacy record in, never moves
+  // or deletes it. RGB_LEGACY_USER_DATA pins the legacy dir for these checks. ----
+  check('migrate exported from deviceStore', typeof store.migrate === 'function',
+    { type: typeof store.migrate })
+
+  const legacyDir = path.join(tmpDir, 'legacy-rgb')
+  fs.mkdirSync(legacyDir, { recursive: true })
+  process.env.RGB_LEGACY_USER_DATA = legacyDir
+  const legacyFile = path.join(legacyDir, 'lastDevice.json')
+  const LEGACY = { deviceId: REMEMBERED, deviceName: 'ihoment_H6181_B4F7', uses: 7, autoConnect: true }
+
+  // (a) current record missing + valid legacy record -> copy happens
+  fs.rmSync(recordPath(), { force: true })
+  fs.writeFileSync(legacyFile, JSON.stringify(LEGACY))
+  const mA = store.migrate()
+  check('(a) migrate copies legacy record when current record is missing',
+    mA === true && jsonEq(load(), LEGACY), { mA, current: load() })
+
+  // (c) copy, never move: legacy file survives the migration untouched
+  check('(c) migrate never deletes the legacy file',
+    fs.existsSync(legacyFile) && jsonEq(JSON.parse(fs.readFileSync(legacyFile, 'utf8')), LEGACY),
+    { legacyFile })
+
+  // (b) both exist -> current record wins, unchanged
+  const currentBefore = fs.readFileSync(recordPath(), 'utf8')
+  fs.writeFileSync(legacyFile, JSON.stringify({ deviceId: 'OTHER:BB:CC:DD:EE:FF', uses: 99 }))
+  const mB = store.migrate()
+  check('(b) current record wins when both current and legacy exist',
+    mB === false && fs.readFileSync(recordPath(), 'utf8') === currentBefore && jsonEq(load(), LEGACY),
+    { mB })
+
+  // (d) corrupt legacy + missing current -> current state unchanged, no throw
+  fs.rmSync(recordPath(), { force: true })
+  fs.writeFileSync(legacyFile, '{{{ corrupt')
+  let mD = null
+  let dThrew = false
+  try { mD = store.migrate() } catch (e) { dThrew = true }
+  check('(d) corrupt legacy file leaves current state unchanged, no throw',
+    !dThrew && mD === false && !fs.existsSync(recordPath()) && load() === null, { dThrew, mD })
+
+  delete process.env.RGB_LEGACY_USER_DATA
+
   // ---- wiring: src/background.js text assertions (spec forbids re-export) ----
   const bg = fs.existsSync(bgPath) ? fs.readFileSync(bgPath, 'utf8') : ''
   check('background.js requires ./deviceStore', /require\(\s*['"]\.\/deviceStore['"]\)/.test(bg))
+  check('background.js runs deviceStore.migrate() at app ready',
+    /app\.on\(\s*['"]ready['"]/.test(bg) && /deviceStore\.migrate\(\)/.test(bg))
 
   const channels = {
     getLastDevice: /ipcMain\.handle\(\s*['"]getLastDevice['"]/.test(bg),
