@@ -1,5 +1,6 @@
 const { defineConfig } = require('@vue/cli-service')
 module.exports = defineConfig({
+  publicPath: process.env.NODE_ENV === 'production' ? './' : '/',
   transpileDependencies: true,
   pluginOptions: {
     electronBuilder: {
@@ -17,18 +18,12 @@ module.exports = defineConfig({
       builderOptions: {
         // options placed here will be merged with default configuration and passed to electron-builder
         productName: "govee-bt-control_PC",
+        artifactName: "${productName}-Portable-${version}.${ext}",
         win: {
           icon: "./rgb.ico",
           target: [
             {
-              target: "nsis",
-              arch: [
-                "x64",
-                "ia32"
-              ]
-            },
-            {
-              target: "zip",
+              target: "portable",
               arch: [
                 "x64",
                 "ia32"
@@ -36,10 +31,10 @@ module.exports = defineConfig({
             }
           ]
         },
-        nsis: {
-          oneClick: false,
-          allowToChangeInstallationDirectory: true,
-          installerIcon: "./rgb.ico"
+        linux: {
+          target: [
+            "AppImage"
+          ]
         }
       }
     }

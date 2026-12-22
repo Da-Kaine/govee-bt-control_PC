@@ -52,15 +52,32 @@ See the [releases page](https://github.com/ib0b/RGB-PC/releases)
 - More CPU efficient color analyser.
 - Add support for more controllers.
 
+## Web Version & GitHub Pages
+
+RGB-PC can be run directly in Web Bluetooth-supported browsers (Chrome, Edge, Opera) over HTTPS.
+
+### Building for Web & Hosting on GitHub Pages
+
+```bash
+clone repo
+pnpm install
+pnpm build
+```
+
+The built web static files will be placed in the `dist/` directory.
+
+- **GitHub Pages Deployment:** A GitHub Actions workflow (`.github/workflows/deploy.yml`) is included to automatically build and deploy the web app to GitHub Pages on pushes to the `main` or `master` branch.
+- Alternatively, you can publish the `dist/` directory to the `gh-pages` branch using `npx gh-pages -d dist`.
+
 ## Building the app (for customisations)
 
 ```
 clone repo
-npm install
-npm run start
+pnpm install
+pnpm electron:serve
 
-#building the app , change targets in vue.config.js
-npm run build
+# building the Electron app
+pnpm electron:build
 ```
 
 ## Contributing and issues

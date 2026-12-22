@@ -1,6 +1,6 @@
 'use strict'
 
-import { app, protocol, BrowserWindow } from 'electron'
+import { app, protocol, BrowserWindow, ipcMain } from 'electron'
 import { createProtocol } from 'vue-cli-plugin-electron-builder/lib'
 import installExtension, { VUEJS3_DEVTOOLS } from 'electron-devtools-installer'
 import createTray from './tray'
@@ -10,7 +10,6 @@ const isDevelopment = process.env.NODE_ENV !== 'production'
 const TRAY_TEST = process.argv.includes('--traytest')
 const path = require('path')
 const fs = require('fs')
-const ipcMain = require('electron').ipcMain;
 // Last-device + auto-connect store (SPEC-FEATURES.md F1-F4). webpack transpiles the
 // main process, so a plain CommonJS require is fine here.
 const deviceStore = require('./deviceStore')
@@ -22,6 +21,20 @@ const MOCK_LOG = (process.argv.find(a => a.startsWith('--mocklog=')) || '').spli
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { secure: true, standard: true } }
 ])
+
+// Redirect userData to a local 'data' folder for true portability
+if (!isDevelopment) {
+  let dataPath;
+  if (process.platform === 'win32' && process.env.PORTABLE_EXECUTABLE_DIR) {
+    dataPath = path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'data');
+  } else if (process.platform === 'linux' && process.env.APPIMAGE) {
+    dataPath = path.join(path.dirname(process.env.APPIMAGE), 'data');
+  }
+
+  if (dataPath) {
+    app.setPath('userData', dataPath);
+  }
+}
 
 let listeners = {
   deviceSelected: null

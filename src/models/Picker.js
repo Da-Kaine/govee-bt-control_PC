@@ -1,4 +1,4 @@
-import Pickr from "@simonwep/pickr/dist/pickr.es5.min";
+import Pickr from "@simonwep/pickr";
 
 export function createPicker(onChangeHandler) {
     const pickr = Pickr.create({

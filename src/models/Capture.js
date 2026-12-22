@@ -21,7 +21,6 @@ class Capture {
         //time delay to calculate segment colors
     }
     async refresh() {
-        // return
         while (this.stream) {
             let start = Date.now()
             await this.getSegmentColors()
@@ -81,6 +80,7 @@ class Capture {
             }
         }
     }
+
     // One canvas read per sweep. The frame leaves the canvas as raw RGBA: no PNG
     // encode, no base64 round-trip, no sharp decode - the analyser wants RGBA bytes.
     // The canvas element is reused, so the 10x/s sweep allocates no new canvas.
@@ -111,11 +111,12 @@ class Capture {
             this.getSegmentTop(this.segments.top, rgba, width, height),
             this.getSegmentBottom(this.segments.bottom, rgba, width, height)
         ]
-        this.createColorBox()
         await Promise.all(promises)
+        this.createColorBox()
 
         return this.segData
     }
+
     async getSegmentLeft(segments, rgba, width, height) {
         let cropHeight = Math.floor(height / segments.length)
         let cropWidth = Math.floor(0.3 * width)
@@ -170,6 +171,7 @@ class Capture {
     }
     createColorBox() {
         let colorViewer = document.getElementById('color-viewer')
+        if (!colorViewer) return;
         colorViewer.innerHTML = ""
         for (let segment in this.segData) {
             let color = this.segData[segment]
