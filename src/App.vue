@@ -280,11 +280,10 @@ export default {
           editing: false
         };
 
-        const isGovee = device.deviceName?.toLowerCase().includes("govee") || device.deviceName?.toLowerCase().includes("h619");
-
+        // Bucket by the same support rule the main-process filter uses.
         if (enhancedDevice.isLastConnected || enhancedDevice.isFavorite) {
           pinned.push(enhancedDevice);
-        } else if (isGovee) {
+        } else if (entrySupported(device)) {
           supported.push(enhancedDevice);
         } else {
           unknown.push(enhancedDevice);
@@ -318,8 +317,8 @@ export default {
           deviceId: device.deviceId,
           deviceName: device.deviceName,
         });
-        this.refreshLastDevice();
       }
+      this.refreshLastDevice();
       if (device.mock) {
         let strip = new MockStrip({ name: device.deviceName, id: device.deviceId });
         window.strip = strip;
@@ -327,11 +326,13 @@ export default {
         return;
       }
       if (ipcRenderer) ipcRenderer.send("deviceSelected", device.deviceId);
+      // this.chooseDeviceCallback(device.deviceId);
     },
     async refreshLastDevice() {
       // The main process owns persistence and the `uses` counter, so read the
       // record back after each connect instead of mirroring the write here.
-      const record = ipcRenderer ? await ipcRenderer.invoke("getLastDevice") : null;
+      if (!ipcRenderer) return;
+      const record = await ipcRenderer.invoke("getLastDevice");
       if (record && record.deviceId) this.lastDevice = record;
     },
     requestDeviceOptions() {
@@ -454,25 +455,24 @@ export default {
     }
   },
   async mounted() {
-    if (ipcRenderer) {
-      ipcRenderer.on("deviceList", (event, devices) => {
-        this.devices = devices;
-      });
-      ipcRenderer.on("hiddenCount", (event, count) => {
-        this.hiddenCount = Number(count) || 0;
-      });
-      // Tray clicks arrive before a strip is connected: tell the main process so it
-      // can show a balloon, since LightSync (the trigger owner) is not mounted yet.
-      ipcRenderer.on("tray-toggle", (event, on) => {
-        if (!this.strip) ipcRenderer.send("trayNoStrip");
-      });
-      // F1 + F4 settings load before the first scan, so the bar shows the
-      // remembered device and the table filter matches the persisted flags.
-      const record = await ipcRenderer.invoke("getLastDevice");
-      if (record && record.deviceId) this.lastDevice = record;
-      const settings = await ipcRenderer.invoke("getScanSettings");
-      this.applyScanSettings(settings);
-    }
+    if (!ipcRenderer) return;
+    ipcRenderer.on("deviceList", (event, devices) => {
+      this.devices = devices;
+    });
+    ipcRenderer.on("hiddenCount", (event, count) => {
+      this.hiddenCount = Number(count) || 0;
+    });
+    // Tray clicks arrive before a strip is connected: tell the main process so it
+    // can show a balloon, since LightSync (the trigger owner) is not mounted yet.
+    ipcRenderer.on("tray-toggle", (event, on) => {
+      if (!this.strip) ipcRenderer.send("trayNoStrip");
+    });
+    // F1 + F4 settings load before the first scan, so the bar shows the
+    // remembered device and the table filter matches the persisted flags.
+    const record = await ipcRenderer.invoke("getLastDevice");
+    if (record && record.deviceId) this.lastDevice = record;
+    const settings = await ipcRenderer.invoke("getScanSettings");
+    this.applyScanSettings(settings);
   },
 };
 </script>
