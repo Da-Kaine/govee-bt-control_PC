@@ -1,6 +1,6 @@
 {
   "name": "govee-bt-control-pc",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "private": true,
   "description": "govee-bt-control_PC is a Bluetooth LED client for PC for Govee lights",
   "scripts": {

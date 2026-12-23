@@ -274,6 +274,20 @@ async function main() {
   check('App.vue pulls record + settings via getLastDevice/getScanSettings',
     /invoke\(\s*['"]getLastDevice['"]/.test(appVue) && /invoke\(\s*['"]getScanSettings['"]/.test(appVue))
 
+  // v1.1.3: sortedDevices() buckets supported/unknown via the shared support rule
+  // (entrySupported), not a goovee/h619 name substring that misfiled ihoment_H6181 strips.
+  const sortedBody = /sortedDevices\s*\(\s*\)\s*\{[\s\S]*?return\s*\{\s*pinned,\s*supported,\s*unknown\s*\};/.exec(appVue)
+  check('App.vue sortedDevices buckets via entrySupported (support rule)',
+    !!sortedBody
+      && /entrySupported\(device\)/.test(sortedBody[0])
+      && /supported\.push\(enhancedDevice\)/.test(sortedBody[0])
+      && /unknown\.push\(enhancedDevice\)/.test(sortedBody[0]),
+    { sortedBodyFound: !!sortedBody })
+  check('App.vue no longer classifies devices by goovee/h619 name substring',
+    !/isGovee/.test(appVue)
+      && !/includes\(\s*['"]govee['"]\s*\)/.test(appVue)
+      && !/includes\(\s*['"]h619['"]\s*\)/.test(appVue))
+
   const allOk = results.every((r) => r.ok)
   console.log(JSON.stringify({ allOk, results }))
   try { fs.rmSync(tmpDir, { recursive: true, force: true }) } catch (e) { /* scratch GC handles it */ }

@@ -280,11 +280,10 @@ export default {
           editing: false
         };
 
-        const isGovee = device.deviceName?.toLowerCase().includes("govee") || device.deviceName?.toLowerCase().includes("h619");
-
+        // Bucket by the same support rule the main-process filter uses.
         if (enhancedDevice.isLastConnected || enhancedDevice.isFavorite) {
           pinned.push(enhancedDevice);
-        } else if (isGovee) {
+        } else if (entrySupported(device)) {
           supported.push(enhancedDevice);
         } else {
           unknown.push(enhancedDevice);
