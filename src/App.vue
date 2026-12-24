@@ -367,15 +367,21 @@ export default {
       }
     },
     async scan() {
-      const isMock = ipcRenderer ? await ipcRenderer.invoke("isMock") : false;
-      if (isMock) {
-        this.devices = MOCK_DEVICES.map((device) => ({ ...device }));
-        return;
+      if (this.scanning) return;
+      this.scanning = true;
+      try {
+        const isMock = ipcRenderer ? await ipcRenderer.invoke("isMock") : false;
+        if (isMock) {
+          this.devices = MOCK_DEVICES.map((device) => ({ ...device }));
+          return;
+        }
+        // F2: the scan opens the chooser, so arm the one-shot flag when
+        // auto-connect is on; the main process then picks the remembered device.
+        if (this.autoConnect && ipcRenderer) ipcRenderer.send("armAutoConnect");
+        await this.runRequestDevice("SCAN");
+      } finally {
+        this.scanning = false;
       }
-      // F2: the scan opens the chooser, so arm the one-shot flag when
-      // auto-connect is on; the main process then picks the remembered device.
-      if (this.autoConnect && ipcRenderer) ipcRenderer.send("armAutoConnect");
-      await this.runRequestDevice("SCAN");
     },
     async connectLast() {
       const isMock = ipcRenderer ? await ipcRenderer.invoke("isMock") : false;
