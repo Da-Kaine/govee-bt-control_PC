@@ -20,6 +20,7 @@
 
     <div class="d-flex justify-content-between align-items-center mb-3">
       <h2 class="h4 mb-0 fw-bold">Devices</h2>
+      <span v-if="connected && state.device" class="badge bg-success me-2">Connected: {{ state.device.customName || state.device.deviceName }}</span><span v-else class="badge bg-secondary me-2">Not connected</span>
       <button @click="scan" class="btn btn-primary px-4 shadow-sm rounded-pill" :disabled="scanning">
         <span v-if="scanning" class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
         {{ scanning ? 'Scanning...' : 'SCAN FOR DEVICES' }}
@@ -66,7 +67,8 @@
           <button class="btn btn-sm btn-outline-warning me-2" @click="toggleFavorite(device)">
             {{ isFavorite(device) ? '★' : '☆' }}
           </button>
-          <button class="btn btn-primary" :disabled="connected" @click="connect(device)">
+          <button v-if="connected && state.device && state.device.deviceId === device.deviceId" class="btn btn-outline-danger" @click="disconnect">Disconnect</button>
+          <button v-else class="btn btn-primary" :disabled="connected" @click="connect(device)">
             Connect
           </button>
         </div>
@@ -111,8 +113,8 @@
       @toggle-show-hidden="toggleShowHidden"
     />
 
-    <LightControls v-if="strip" :strip="strip"></LightControls>
-    <LightSync v-if="strip" :strip="strip"></LightSync>
+    <LightControls ref="lights" v-if="strip" :strip="strip" @disconnect="disconnect"></LightControls>
+    <LightSync ref="sync" v-if="strip" :strip="strip"></LightSync>
   </div>
 </template>
 
@@ -280,11 +282,10 @@ export default {
           editing: false
         };
 
-        const isGovee = device.deviceName?.toLowerCase().includes("govee") || device.deviceName?.toLowerCase().includes("h619");
-
+        // Bucket by the same support rule the main-process filter uses.
         if (enhancedDevice.isLastConnected || enhancedDevice.isFavorite) {
           pinned.push(enhancedDevice);
-        } else if (isGovee) {
+        } else if (entrySupported(device)) {
           supported.push(enhancedDevice);
         } else {
           unknown.push(enhancedDevice);
@@ -318,8 +319,8 @@ export default {
           deviceId: device.deviceId,
           deviceName: device.deviceName,
         });
-        this.refreshLastDevice();
       }
+      this.refreshLastDevice();
       if (device.mock) {
         let strip = new MockStrip({ name: device.deviceName, id: device.deviceId });
         window.strip = strip;
@@ -327,11 +328,23 @@ export default {
         return;
       }
       if (ipcRenderer) ipcRenderer.send("deviceSelected", device.deviceId);
+      // this.chooseDeviceCallback(device.deviceId);
+    },
+    async disconnect() {
+      if (!this.strip) return;
+      const sync = this.$refs.sync;
+      if (sync && sync.cap) sync.stopSync();
+      if (this.strip.disconnect) await this.strip.disconnect();
+      this.strip = null;
+      window.strip = null;
+      this.connected = false;
+      state.device = null;
     },
     async refreshLastDevice() {
       // The main process owns persistence and the `uses` counter, so read the
       // record back after each connect instead of mirroring the write here.
-      const record = ipcRenderer ? await ipcRenderer.invoke("getLastDevice") : null;
+      if (!ipcRenderer) return;
+      const record = await ipcRenderer.invoke("getLastDevice");
       if (record && record.deviceId) this.lastDevice = record;
     },
     requestDeviceOptions() {
@@ -366,15 +379,21 @@ export default {
       }
     },
     async scan() {
-      const isMock = ipcRenderer ? await ipcRenderer.invoke("isMock") : false;
-      if (isMock) {
-        this.devices = MOCK_DEVICES.map((device) => ({ ...device }));
-        return;
+      if (this.scanning) return;
+      this.scanning = true;
+      try {
+        const isMock = ipcRenderer ? await ipcRenderer.invoke("isMock") : false;
+        if (isMock) {
+          this.devices = MOCK_DEVICES.map((device) => ({ ...device }));
+          return;
+        }
+        // F2: the scan opens the chooser, so arm the one-shot flag when
+        // auto-connect is on; the main process then picks the remembered device.
+        if (this.autoConnect && ipcRenderer) ipcRenderer.send("armAutoConnect");
+        await this.runRequestDevice("SCAN");
+      } finally {
+        this.scanning = false;
       }
-      // F2: the scan opens the chooser, so arm the one-shot flag when
-      // auto-connect is on; the main process then picks the remembered device.
-      if (this.autoConnect && ipcRenderer) ipcRenderer.send("armAutoConnect");
-      await this.runRequestDevice("SCAN");
     },
     async connectLast() {
       const isMock = ipcRenderer ? await ipcRenderer.invoke("isMock") : false;
@@ -454,25 +473,24 @@ export default {
     }
   },
   async mounted() {
-    if (ipcRenderer) {
-      ipcRenderer.on("deviceList", (event, devices) => {
-        this.devices = devices;
-      });
-      ipcRenderer.on("hiddenCount", (event, count) => {
-        this.hiddenCount = Number(count) || 0;
-      });
-      // Tray clicks arrive before a strip is connected: tell the main process so it
-      // can show a balloon, since LightSync (the trigger owner) is not mounted yet.
-      ipcRenderer.on("tray-toggle", (event, on) => {
-        if (!this.strip) ipcRenderer.send("trayNoStrip");
-      });
-      // F1 + F4 settings load before the first scan, so the bar shows the
-      // remembered device and the table filter matches the persisted flags.
-      const record = await ipcRenderer.invoke("getLastDevice");
-      if (record && record.deviceId) this.lastDevice = record;
-      const settings = await ipcRenderer.invoke("getScanSettings");
-      this.applyScanSettings(settings);
-    }
+    if (!ipcRenderer) return;
+    ipcRenderer.on("deviceList", (event, devices) => {
+      this.devices = devices;
+    });
+    ipcRenderer.on("hiddenCount", (event, count) => {
+      this.hiddenCount = Number(count) || 0;
+    });
+    // Tray clicks arrive before a strip is connected: tell the main process so it
+    // can show a balloon, since LightSync (the trigger owner) is not mounted yet.
+    ipcRenderer.on("tray-toggle", (event, on) => {
+      if (!this.strip) ipcRenderer.send("trayNoStrip");
+    });
+    // F1 + F4 settings load before the first scan, so the bar shows the
+    // remembered device and the table filter matches the persisted flags.
+    const record = await ipcRenderer.invoke("getLastDevice");
+    if (record && record.deviceId) this.lastDevice = record;
+    const settings = await ipcRenderer.invoke("getScanSettings");
+    this.applyScanSettings(settings);
   },
 };
 </script>
