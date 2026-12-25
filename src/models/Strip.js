@@ -15,6 +15,7 @@ class Strip {
         this.createServer()
     }
     async createServer() {
+        if (this.disconnected) return
         let { device } = this;
         try {
             this.server = await device.gatt.connect();
@@ -133,6 +134,19 @@ class Strip {
     stopSync() {
         this.syncMode = false
     }
+    async disconnect() {
+        this.syncMode = false
+        this.disconnected = true
+        const server = this.server
+        this.server = null
+        if (server && typeof server.disconnect === 'function') {
+            try { server.disconnect() } catch (e) { console.log('[disconnect]', e) }
+        }
+        this.characteristic = null
+        this.colorMode = false
+        this.currentColor = null
+        this.polling = false
+    }
     async consumeSegData() {
         let cap = window.cap
         this.syncMode = true
@@ -160,6 +174,7 @@ class Strip {
         return xor.toString(16).padStart(2, '0')
     }
     async runStringCommand(string) {
+        if (this.disconnected || !this.characteristic) return
         await this.characteristic.writeValueWithoutResponse(commands.convert(string));
     }
 }

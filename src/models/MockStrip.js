@@ -98,6 +98,11 @@ class MockStrip {
         this.syncMode = false;
         log('[MOCK] stopSync');
     }
+    async disconnect() {
+        this.syncMode = false;
+        this.disconnected = true;
+        log('[MOCK] disconnect');
+    }
     async consumeSegData() {
         let cap = window.cap;
         this.syncMode = true;
@@ -127,6 +132,7 @@ class MockStrip {
         return xor;
     }
     async runStringCommand(string) {
+        if (this.disconnected) return
         this.count++;
         log(`[MOCK] writeValueWithoutResponse #${this.count} ${string}`);
         await sleep(30);

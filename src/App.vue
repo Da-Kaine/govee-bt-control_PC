@@ -20,6 +20,7 @@
 
     <div class="d-flex justify-content-between align-items-center mb-3">
       <h2 class="h4 mb-0 fw-bold">Devices</h2>
+      <span v-if="connected && state.device" class="badge bg-success me-2">Connected: {{ state.device.customName || state.device.deviceName }}</span><span v-else class="badge bg-secondary me-2">Not connected</span>
       <button @click="scan" class="btn btn-primary px-4 shadow-sm rounded-pill" :disabled="scanning">
         <span v-if="scanning" class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
         {{ scanning ? 'Scanning...' : 'SCAN FOR DEVICES' }}
@@ -66,7 +67,8 @@
           <button class="btn btn-sm btn-outline-warning me-2" @click="toggleFavorite(device)">
             {{ isFavorite(device) ? '★' : '☆' }}
           </button>
-          <button class="btn btn-primary" :disabled="connected" @click="connect(device)">
+          <button v-if="connected && state.device && state.device.deviceId === device.deviceId" class="btn btn-outline-danger" @click="disconnect">Disconnect</button>
+          <button v-else class="btn btn-primary" :disabled="connected" @click="connect(device)">
             Connect
           </button>
         </div>
@@ -111,8 +113,8 @@
       @toggle-show-hidden="toggleShowHidden"
     />
 
-    <LightControls v-if="strip" :strip="strip"></LightControls>
-    <LightSync v-if="strip" :strip="strip"></LightSync>
+    <LightControls ref="lights" v-if="strip" :strip="strip" @disconnect="disconnect"></LightControls>
+    <LightSync ref="sync" v-if="strip" :strip="strip"></LightSync>
   </div>
 </template>
 
@@ -327,6 +329,16 @@ export default {
       }
       if (ipcRenderer) ipcRenderer.send("deviceSelected", device.deviceId);
       // this.chooseDeviceCallback(device.deviceId);
+    },
+    async disconnect() {
+      if (!this.strip) return;
+      const sync = this.$refs.sync;
+      if (sync && sync.cap) sync.stopSync();
+      if (this.strip.disconnect) await this.strip.disconnect();
+      this.strip = null;
+      window.strip = null;
+      this.connected = false;
+      state.device = null;
     },
     async refreshLastDevice() {
       // The main process owns persistence and the `uses` counter, so read the
