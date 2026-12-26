@@ -12,10 +12,13 @@ class Strip {
         this.currentColor = null
         this.syncMode = false
         this.segmentDuration = 0
+        this.ready = false
+        this.readyPromise = new Promise((resolve) => (this._resolveReady = resolve))
         this.createServer()
     }
     async createServer() {
         if (this.disconnected) return
+        this.ready = false // reset on every (re)entry, incl. reconnect after a drop
         let { device } = this;
         try {
             this.server = await device.gatt.connect();
@@ -27,6 +30,8 @@ class Strip {
             this.characteristic = await this.service.getCharacteristic(
                 "00010203-0405-0607-0809-0a0b0c0d2b11"
             );
+            this.ready = true
+            this._resolveReady(true)
         } catch (ex) {
             console.log(`[CreateServer]: Error creating server`, ex)
             await sleep(100)
@@ -137,6 +142,7 @@ class Strip {
     async disconnect() {
         this.syncMode = false
         this.disconnected = true
+        this.ready = false
         const server = this.server
         this.server = null
         if (server && typeof server.disconnect === 'function') {

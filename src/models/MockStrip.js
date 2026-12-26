@@ -27,6 +27,8 @@ class MockStrip {
         this.syncMode = false;
         this.segmentDuration = 0;
         this.count = 0;
+        this.ready = true;
+        this.readyPromise = Promise.resolve(true);
         log(`[MOCK] connect ${device.name} ${device.id} - gatt.connect -> mock ok`);
         log(`[MOCK] getPrimaryService 00010203-0405-0607-0809-0a0b0c0d1910 ok`);
         log(`[MOCK] getCharacteristic 00010203-0405-0607-0809-0a0b0c0d2b11 ok`);
