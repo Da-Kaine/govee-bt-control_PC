@@ -14,6 +14,7 @@
           <button v-if="isOn" @click="turnOff" class="btn btn-danger shadow-sm">
             Turn Off
           </button>
+          <button @click="$emit('disconnect')" class="btn btn-outline-danger shadow-sm ms-2">Disconnect</button>
         </div>
       </div>
 
@@ -107,6 +108,7 @@ export default {
   components: {
     VueSlider,
   },
+  emits: ['disconnect'],
   data: () => {
     return {
       isOn: false,

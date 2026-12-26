@@ -20,6 +20,7 @@
 
     <div class="d-flex justify-content-between align-items-center mb-3">
       <h2 class="h4 mb-0 fw-bold">Devices</h2>
+      <span v-if="connected && state.device" class="badge bg-success me-2">Connected: {{ state.device.customName || state.device.deviceName }}</span><span v-else-if="connectStalled && state.device" class="badge bg-warning text-dark me-2">Connecting - no response from {{ state.device.customName || state.device.deviceName }}</span><span v-else-if="connecting && state.device" class="badge bg-warning text-dark me-2"><span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Connecting: {{ state.device.customName || state.device.deviceName }}</span><span v-else class="badge bg-secondary me-2">Not connected</span>
       <button @click="scan" class="btn btn-primary px-4 shadow-sm rounded-pill" :disabled="scanning">
         <span v-if="scanning" class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
         {{ scanning ? 'Scanning...' : 'SCAN FOR DEVICES' }}
@@ -44,11 +45,13 @@
           <button class="btn btn-sm btn-outline-warning me-2" @click="toggleFavorite(device)">
             {{ isFavorite(device) ? '★' : '☆' }}
           </button>
+          <button v-if="(connected && state.device && state.device.deviceId === device.deviceId) || connectingTo(device)" class="btn btn-outline-danger me-2" @click="disconnect">Disconnect</button>
           <button v-if="device.isOffline" class="btn btn-outline-primary" @click="scan">
             Scan to Connect
           </button>
-          <button v-else class="btn btn-primary" :disabled="connected" @click="connect(device)">
-            {{ connected && state.device?.deviceId === device.deviceId ? 'Connected' : 'Connect' }}
+          <button v-else class="btn btn-primary" :disabled="connected || (connectingTo(device) && !connectStalled)" @click="connect(device)">
+            <span v-if="connectingTo(device) && !connectStalled" class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+            {{ connectingTo(device) ? (connectStalled ? 'Connecting - no response' : 'Connecting...') : (connected && state.device?.deviceId === device.deviceId ? 'Connected' : 'Connect') }}
           </button>
         </div>
       </div>
@@ -66,8 +69,10 @@
           <button class="btn btn-sm btn-outline-warning me-2" @click="toggleFavorite(device)">
             {{ isFavorite(device) ? '★' : '☆' }}
           </button>
-          <button class="btn btn-primary" :disabled="connected" @click="connect(device)">
-            Connect
+          <button v-if="(connected && state.device && state.device.deviceId === device.deviceId) || connectingTo(device)" class="btn btn-outline-danger me-2" @click="disconnect">Disconnect</button>
+          <button class="btn btn-primary" :disabled="connected || (connectingTo(device) && !connectStalled)" @click="connect(device)">
+            <span v-if="connectingTo(device) && !connectStalled" class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+            {{ connectingTo(device) ? (connectStalled ? 'Connecting - no response' : 'Connecting...') : 'Connect' }}
           </button>
         </div>
       </div>
@@ -89,9 +94,13 @@
                   <h6 class="mb-0 text-muted">{{ device.deviceName || 'Unnamed Device' }}</h6>
                   <small class="text-muted" style="font-size: 0.75rem;">{{ device.deviceId }}</small>
                 </div>
-                <button class="btn btn-sm btn-outline-secondary" :disabled="connected" @click="connect(device)">
-                  Connect Anyway
-                </button>
+                <div>
+                  <button v-if="(connected && state.device && state.device.deviceId === device.deviceId) || connectingTo(device)" class="btn btn-sm btn-outline-danger me-2" @click="disconnect">Disconnect</button>
+                  <button class="btn btn-sm btn-outline-secondary" :disabled="connected || (connectingTo(device) && !connectStalled)" @click="connect(device)">
+                    <span v-if="connectingTo(device) && !connectStalled" class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                    {{ connectingTo(device) ? (connectStalled ? 'Connecting - no response' : 'Connecting...') : 'Connect Anyway' }}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -111,8 +120,8 @@
       @toggle-show-hidden="toggleShowHidden"
     />
 
-    <LightControls v-if="strip" :strip="strip"></LightControls>
-    <LightSync v-if="strip" :strip="strip"></LightSync>
+    <LightControls ref="lights" v-if="strip" :strip="strip" @disconnect="disconnect"></LightControls>
+    <LightSync ref="sync" v-if="strip" :strip="strip"></LightSync>
   </div>
 </template>
 
@@ -232,6 +241,9 @@ export default {
       chooseDeviceCallback: null,
       strip: null,
       connected: false,
+      connecting: false,
+      connectStalled: false,
+      stallTimer: null,
       scanning: false,
       favorites: JSON.parse(localStorage.getItem("favorites") || "{}"),
       lastConnectedId: localStorage.getItem("lastConnectedId"),
@@ -280,11 +292,10 @@ export default {
           editing: false
         };
 
-        const isGovee = device.deviceName?.toLowerCase().includes("govee") || device.deviceName?.toLowerCase().includes("h619");
-
+        // Bucket by the same support rule the main-process filter uses.
         if (enhancedDevice.isLastConnected || enhancedDevice.isFavorite) {
           pinned.push(enhancedDevice);
-        } else if (isGovee) {
+        } else if (entrySupported(device)) {
           supported.push(enhancedDevice);
         } else {
           unknown.push(enhancedDevice);
@@ -306,9 +317,11 @@ export default {
       }
     },
     async connect(device) {
-      if (this.connected) return;
+      // Stalled connects re-arm: connectStalled frees the guard and the buttons.
+      if (this.connected || (this.connecting && !this.connectStalled)) return;
       state.device = device;
-      this.connected = true;
+      this.connecting = true;
+      this.connectStalled = false;
       this.lastConnectedId = device.deviceId;
       localStorage.setItem("lastConnectedId", device.deviceId);
       localStorage.setItem("lastConnectedName", device.deviceName);
@@ -318,20 +331,60 @@ export default {
           deviceId: device.deviceId,
           deviceName: device.deviceName,
         });
-        this.refreshLastDevice();
       }
+      this.refreshLastDevice();
       if (device.mock) {
         let strip = new MockStrip({ name: device.deviceName, id: device.deviceId });
         window.strip = strip;
         this.strip = strip;
+        this.connected = true;
+        this.connecting = false;
         return;
       }
       if (ipcRenderer) ipcRenderer.send("deviceSelected", device.deviceId);
+      // Real GATT readiness is reported by awaitReady() from runRequestDevice;
+      // connected stays false until the characteristic is acquired.
+    },
+    async disconnect() {
+      if (!this.strip) return;
+      const sync = this.$refs.sync;
+      if (sync && sync.cap) sync.stopSync();
+      if (this.strip.disconnect) await this.strip.disconnect();
+      this.strip = null;
+      window.strip = null;
+      this.connected = false;
+      this.connecting = false;
+      this.connectStalled = false;
+      if (this.stallTimer) {
+        clearTimeout(this.stallTimer);
+        this.stallTimer = null;
+      }
+      state.device = null;
+    },
+    connectingTo(device) {
+      return this.connecting && !!this.state.device && this.state.device.deviceId === device.deviceId;
+    },
+    // One setTimeout for the 20 s stall deadline; no polling loop.
+    async awaitReady(strip) {
+      const stalled = new Promise((resolve) => {
+        this.stallTimer = setTimeout(() => resolve("stall"), 20000);
+      });
+      const outcome = await Promise.race([strip.readyPromise, stalled]);
+      clearTimeout(this.stallTimer);
+      this.stallTimer = null;
+      if (this.strip !== strip) return; // disconnected while connecting
+      if (outcome === true) {
+        this.connected = true;
+        this.connecting = false;
+      } else {
+        this.connectStalled = true;
+      }
     },
     async refreshLastDevice() {
       // The main process owns persistence and the `uses` counter, so read the
       // record back after each connect instead of mirroring the write here.
-      const record = ipcRenderer ? await ipcRenderer.invoke("getLastDevice") : null;
+      if (!ipcRenderer) return;
+      const record = await ipcRenderer.invoke("getLastDevice");
       if (record && record.deviceId) this.lastDevice = record;
     },
     requestDeviceOptions() {
@@ -359,6 +412,7 @@ export default {
         let strip = new Strip(device);
         window.strip = strip;
         this.strip = strip;
+        this.awaitReady(strip);
         return device;
       } catch (error) {
         this.logRejection(prefix, error);
@@ -366,15 +420,21 @@ export default {
       }
     },
     async scan() {
-      const isMock = ipcRenderer ? await ipcRenderer.invoke("isMock") : false;
-      if (isMock) {
-        this.devices = MOCK_DEVICES.map((device) => ({ ...device }));
-        return;
+      if (this.scanning) return;
+      this.scanning = true;
+      try {
+        const isMock = ipcRenderer ? await ipcRenderer.invoke("isMock") : false;
+        if (isMock) {
+          this.devices = MOCK_DEVICES.map((device) => ({ ...device }));
+          return;
+        }
+        // F2: the scan opens the chooser, so arm the one-shot flag when
+        // auto-connect is on; the main process then picks the remembered device.
+        if (this.autoConnect && ipcRenderer) ipcRenderer.send("armAutoConnect");
+        await this.runRequestDevice("SCAN");
+      } finally {
+        this.scanning = false;
       }
-      // F2: the scan opens the chooser, so arm the one-shot flag when
-      // auto-connect is on; the main process then picks the remembered device.
-      if (this.autoConnect && ipcRenderer) ipcRenderer.send("armAutoConnect");
-      await this.runRequestDevice("SCAN");
     },
     async connectLast() {
       const isMock = ipcRenderer ? await ipcRenderer.invoke("isMock") : false;
@@ -454,25 +514,24 @@ export default {
     }
   },
   async mounted() {
-    if (ipcRenderer) {
-      ipcRenderer.on("deviceList", (event, devices) => {
-        this.devices = devices;
-      });
-      ipcRenderer.on("hiddenCount", (event, count) => {
-        this.hiddenCount = Number(count) || 0;
-      });
-      // Tray clicks arrive before a strip is connected: tell the main process so it
-      // can show a balloon, since LightSync (the trigger owner) is not mounted yet.
-      ipcRenderer.on("tray-toggle", (event, on) => {
-        if (!this.strip) ipcRenderer.send("trayNoStrip");
-      });
-      // F1 + F4 settings load before the first scan, so the bar shows the
-      // remembered device and the table filter matches the persisted flags.
-      const record = await ipcRenderer.invoke("getLastDevice");
-      if (record && record.deviceId) this.lastDevice = record;
-      const settings = await ipcRenderer.invoke("getScanSettings");
-      this.applyScanSettings(settings);
-    }
+    if (!ipcRenderer) return;
+    ipcRenderer.on("deviceList", (event, devices) => {
+      this.devices = devices;
+    });
+    ipcRenderer.on("hiddenCount", (event, count) => {
+      this.hiddenCount = Number(count) || 0;
+    });
+    // Tray clicks arrive before a strip is connected: tell the main process so it
+    // can show a balloon, since LightSync (the trigger owner) is not mounted yet.
+    ipcRenderer.on("tray-toggle", (event, on) => {
+      if (!this.strip) ipcRenderer.send("trayNoStrip");
+    });
+    // F1 + F4 settings load before the first scan, so the bar shows the
+    // remembered device and the table filter matches the persisted flags.
+    const record = await ipcRenderer.invoke("getLastDevice");
+    if (record && record.deviceId) this.lastDevice = record;
+    const settings = await ipcRenderer.invoke("getScanSettings");
+    this.applyScanSettings(settings);
   },
 };
 </script>

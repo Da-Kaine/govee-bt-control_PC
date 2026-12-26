@@ -148,8 +148,10 @@
 
 <script>
 import Capture from "../models/Capture";
+
 const isElectron = typeof window !== "undefined" && window.process && window.process.type;
 const ipcRenderer = isElectron ? window.require("electron").ipcRenderer : null;
+
 export default {
   props: {
     strip: {
