@@ -1,6 +1,7 @@
 <template>
   <div class="container mt-4">
-    <h1 class="text-center rainbow rainbow_text_animated">govee-bt-control_PC</h1>
+    <h1 class="text-center app-title">govee-bt-control_PC</h1>
+    <div class="text-center app-version">v1.1.7</div>
 
     <div class="card mb-4 shadow-sm border-0 bg-light">
       <div class="card-body">
@@ -550,36 +551,6 @@ body {
 
 .cursor-pointer {
   cursor: pointer;
-}
-
-.rainbow {
-  text-align: center;
-}
-.rainbow_text_animated {
-  background: linear-gradient(
-    to right,
-    #6666ff,
-    #0099ff,
-    #00ff00,
-    #ff3399,
-    #6666ff
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: rainbow_animation 3s ease-in-out infinite;
-  background-size: 400% 100%;
-}
-
-@keyframes rainbow_animation {
-  0%,
-  100% {
-    background-position: 0 0;
-  }
-
-  50% {
-    background-position: 100% 0;
-  }
 }
 
 .list-group-item {

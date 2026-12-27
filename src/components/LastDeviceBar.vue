@@ -114,8 +114,9 @@ export default {
 
 <style>
 .last-device-bar code {
-  background: #2b2b2b;
-  color: #e6e6e6;
+  background: #ffffff;
+  color: #46614a;
+  border: 1px solid #cddbd2;
   padding: 0 4px;
 }
 </style>

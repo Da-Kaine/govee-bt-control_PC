@@ -265,7 +265,7 @@ export default {
 
 <style scoped>
 #heading-collapsed:hover {
-  color: #0d6efd;
+  color: #2f5d43;
 }
 video {
   max-width: 200px;

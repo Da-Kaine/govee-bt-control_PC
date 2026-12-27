@@ -1,6 +1,7 @@
 import { createApp } from 'vue'
 import App from './App.vue'
 import "bootstrap/dist/css/bootstrap.min.css"
+import './paper-light.css'
 import '@simonwep/pickr/dist/themes/monolith.min.css';
 import 'vue-slider-component/theme/antd.css'
 import "bootstrap"
