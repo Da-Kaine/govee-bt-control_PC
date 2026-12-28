@@ -35,6 +35,8 @@
         </div>
       </div>
 
+      <div class="mb-3 text-muted">Command status: {{ statusText }}</div>
+
       <div class="mb-4">
         <label class="form-label fw-bold d-block section-label">Music Modes</label>
         <div class="btn-group flex-wrap" role="group" aria-label="Music Modes">
@@ -43,7 +45,8 @@
             :key="index"
             @click="setMusic(music)"
             type="button"
-            class="btn btn-outline-secondary text-capitalize"
+            :class="activeMode === music ? 'btn btn-primary text-capitalize' : 'btn btn-outline-secondary text-capitalize'"
+            :aria-pressed="activeMode === music ? 'true' : 'false'"
           >
             {{ music }}
           </button>
@@ -58,7 +61,8 @@
             :key="index"
             @click="setScene(scene)"
             type="button"
-            class="btn btn-outline-secondary text-capitalize"
+            :class="activeMode === scene ? 'btn btn-primary text-capitalize' : 'btn btn-outline-secondary text-capitalize'"
+            :aria-pressed="activeMode === scene ? 'true' : 'false'"
           >
             {{ scene }}
           </button>
@@ -98,6 +102,17 @@
 <script>
 import VueSlider from "vue-slider-component";
 import { createPicker } from "../models/Picker.js";
+
+// === BEGIN PURE (scripts/harness-modefeedback.cjs extracts this block verbatim) ===
+// statusLabel(state, name) -> the text of the "Command status:" line.
+// "idle" before any command; "sent <name>" after one resolves, "failed <name>" when it throws.
+function statusLabel(state, name) {
+  if (state === "sent") return "sent " + name;
+  if (state === "failed") return "failed " + name;
+  return "idle";
+}
+// === END PURE ===
+
 export default {
   props: {
     strip: {
@@ -113,6 +128,9 @@ export default {
     return {
       isOn: false,
       brightness: 100,
+      activeMode: null,
+      commandStatus: "idle",
+      commandName: null,
       musicColors: ["energetic", "spectrum", "rythm", "separation", "rolling"],
       customCommand: "",
       scenes: [
@@ -129,32 +147,79 @@ export default {
       picker: null,
     };
   },
+  computed: {
+    statusText() {
+      return statusLabel(this.commandStatus, this.commandName);
+    },
+  },
   methods: {
+    mark(state, name) {
+      this.commandStatus = state;
+      this.commandName = name;
+    },
     async turnOn() {
       this.isOn = true;
-      await this.strip.turnOn();
+      this.activeMode = null;
+      try {
+        await this.strip.turnOn();
+        this.mark("sent", "turnOn");
+      } catch (e) {
+        this.mark("failed", "turnOn");
+      }
     },
     async turnOff() {
       this.isOn = false;
-      await this.strip.turnOff();
+      this.activeMode = null;
+      try {
+        await this.strip.turnOff();
+        this.mark("sent", "turnOff");
+      } catch (e) {
+        this.mark("failed", "turnOff");
+      }
     },
-    setScene(scene) {
-      this.strip.setScene(scene);
+    async setScene(scene) {
+      this.activeMode = scene;
+      try {
+        await this.strip.setScene(scene);
+        this.mark("sent", scene);
+      } catch (e) {
+        this.mark("failed", scene);
+      }
     },
-    setMusic(scene) {
-      this.strip.setScene(scene);
+    async setMusic(music) {
+      this.activeMode = music;
+      try {
+        await this.strip.setScene(music);
+        this.mark("sent", music);
+      } catch (e) {
+        this.mark("failed", music);
+      }
     },
-    brightnessChange(value) {
-      console.log("value", value);
-      this.strip.setBrightness(value);
+    async brightnessChange(value) {
+      try {
+        await this.strip.setBrightness(value);
+        this.mark("sent", "brightness");
+      } catch (e) {
+        this.mark("failed", "brightness");
+      }
     },
-    onChangeHandler(color) {
+    async onChangeHandler(color) {
       let hexColor = color.toHEXA().toString();
-      this.strip.setColor(hexColor);
-      this.picker.setColor(hexColor);
+      try {
+        await this.strip.setColor(hexColor);
+        this.mark("sent", "color");
+        this.picker.setColor(hexColor);
+      } catch (e) {
+        this.mark("failed", "color");
+      }
     },
-    sendCustomCommand() {
-      this.strip.runStringCommand(this.customCommand);
+    async sendCustomCommand() {
+      try {
+        await this.strip.runStringCommand(this.customCommand);
+        this.mark("sent", "custom command");
+      } catch (e) {
+        this.mark("failed", "custom command");
+      }
     },
   },
   mounted() {

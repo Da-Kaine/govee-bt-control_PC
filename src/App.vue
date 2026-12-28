@@ -1,7 +1,7 @@
 <template>
   <div class="container mt-4">
     <h1 class="text-center app-title">govee-bt-control_PC</h1>
-    <div class="text-center app-version">v1.1.7</div>
+    <div class="text-center app-version">v1.1.8</div>
 
     <div class="card mb-4 shadow-sm border-0 bg-light">
       <div class="card-body">
