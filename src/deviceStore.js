@@ -16,6 +16,34 @@ function recordPath() {
   return path.join(dir, 'lastDevice.json')
 }
 
+// Pre-rename userData: Electron names userData after package.json name, so before the
+// v1.1.0 rename the record lived in %APPDATA%\rgb. RGB_LEGACY_USER_DATA pins it for
+// the harness, same as RGB_USER_DATA pins the current dir.
+function legacyRecordPath() {
+  const dir = process.env.RGB_LEGACY_USER_DATA
+    || path.join(require('electron').app.getPath('appData'), 'rgb')
+  return path.join(dir, 'lastDevice.json')
+}
+
+// One-time migration at app data init (v1.1.1): the rename moved userData from
+// %APPDATA%\rgb to %APPDATA%\govee-bt-control-pc, orphaning lastDevice.json. When the
+// current record is missing and a valid legacy record exists, copy it in. Copy only —
+// never move, never delete the legacy file. Current record wins when both exist; a
+// corrupt legacy file is ignored and current state stays untouched. Never throws.
+function migrate() {
+  const file = recordPath()
+  if (fs.existsSync(file)) return false
+  try {
+    const rec = JSON.parse(fs.readFileSync(legacyRecordPath(), 'utf8'))
+    if (!rec || typeof rec !== 'object' || Array.isArray(rec)) return false
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.copyFileSync(legacyRecordPath(), file)
+    return true
+  } catch (e) {
+    return false // missing or corrupt legacy: leave current state untouched
+  }
+}
+
 // load() -> record | null. Missing/invalid file is null, never a throw.
 function load() {
   try {
@@ -90,4 +118,4 @@ function pickAuto(list, record) {
   return null
 }
 
-module.exports = { recordPath, load, save, filterDevices, pickAuto, SUPPORT_PATTERN }
+module.exports = { recordPath, load, save, filterDevices, pickAuto, SUPPORT_PATTERN, migrate }
