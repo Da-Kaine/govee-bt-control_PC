@@ -2,7 +2,7 @@
 
 ## Introduction
 
-govee-bt-control_PC 1.1.0 is a bluetooth based client for Govee LED strips. This is based on reverse engineering the requests from android and translating them to PC. Thanks to [BeauJBurroughs/Govee-H6127-Reverse-Engineering](https://github.com/BeauJBurroughs/Govee-H6127-Reverse-Engineering) and [egold555/Govee-Reverse-Engineering](https://github.com/egold555/Govee-Reverse-Engineering)
+govee-bt-control_PC 1.1.9 is a bluetooth based client for Govee LED strips. This is based on reverse engineering the requests from android and translating them to PC. Thanks to [BeauJBurroughs/Govee-H6127-Reverse-Engineering](https://github.com/BeauJBurroughs/Govee-H6127-Reverse-Engineering) and [egold555/Govee-Reverse-Engineering](https://github.com/egold555/Govee-Reverse-Engineering)
 
 <img width="1116" alt="image" src="https://user-images.githubusercontent.com/18010106/191063691-08d27f1a-8714-44f3-9e35-912833e3f391.png">
 
@@ -52,32 +52,15 @@ See the [releases page](https://github.com/ib0b/RGB-PC/releases)
 - More CPU efficient color analyser.
 - Add support for more controllers.
 
-## Web Version & GitHub Pages
-
-RGB-PC can be run directly in Web Bluetooth-supported browsers (Chrome, Edge, Opera) over HTTPS.
-
-### Building for Web & Hosting on GitHub Pages
-
-```bash
-clone repo
-pnpm install
-pnpm build
-```
-
-The built web static files will be placed in the `dist/` directory.
-
-- **GitHub Pages Deployment:** A GitHub Actions workflow (`.github/workflows/deploy.yml`) is included to automatically build and deploy the web app to GitHub Pages on pushes to the `main` or `master` branch.
-- Alternatively, you can publish the `dist/` directory to the `gh-pages` branch using `npx gh-pages -d dist`.
-
 ## Building the app (for customisations)
 
 ```
 clone repo
-pnpm install
-pnpm electron:serve
+npm install
+npm run start
 
-# building the Electron app
-pnpm electron:build
+#building the app , change targets in vue.config.js
+npm run build
 ```
 
 ## Contributing and issues
@@ -111,7 +94,7 @@ Exit 0 means every check passed; the run prints each `CHECK {...}` line and a fi
 
 Medians of 3 real runs per app, measured with pywinauto UIA Invoke (spawn → window title, SCAN button → first device row, connect click → connected marker):
 
-| Figure | Baseline RGB-PC 1.0.0 | govee-bt-control_PC 1.1.0 |
+| Figure | Baseline RGB-PC 1.0.0 | govee-bt-control_PC 1.1.2 |
 |---|---|---|
 | Open (ms) | 5753 | 5950 |
 | Scan → first device (ms) | 8427 | 8688 |
