@@ -214,3 +214,6 @@ body {
   border-radius: 8px;
   background: var(--paper-panel);
 }
+
+.last-used-badge { color: var(--sage-text); font-weight: 700; font-size: 0.85em; white-space: nowrap; }
+.list-group-item-action#hidden-expander { text-align: left; }

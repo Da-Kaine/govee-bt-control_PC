@@ -261,16 +261,16 @@ async function main() {
   check('handler sends hiddenCount (revealed-hidden count)',
     /send\(\s*['"]hiddenCount['"]/.test(body))
 
-  // ---- renderer: src/App.vue + LastDeviceBar.vue ----
+  // ---- renderer: src/App.vue ----
   const appVue = fs.existsSync(appVuePath) ? fs.readFileSync(appVuePath, 'utf8') : ''
-  const bar = fs.existsSync(barPath) ? fs.readFileSync(barPath, 'utf8') : ''
   check('App.vue sends rememberDevice on connect',
     /ipcRenderer\.send\(\s*['"]rememberDevice['"]/.test(appVue))
   check('App.vue sends armAutoConnect',
     /ipcRenderer\.send\(\s*['"]armAutoConnect['"]/.test(appVue))
-  check('App.vue renders a last-device control (LastDeviceBar) with a CONNECT LAST button',
-    /<LastDeviceBar/.test(appVue) && /CONNECT LAST/i.test(bar + appVue),
-    { barExists: fs.existsSync(barPath) })
+  check('App.vue renders a (Last used) row in the list',
+    appVue.includes('last-used-badge') && appVue.includes('(Last used)'))
+  check('App.vue has an expander row',
+    appVue.includes('hidden-expander') && appVue.includes('toggleShowHidden') && !appVue.includes('LastDeviceBar'))
   check('App.vue pulls record + settings via getLastDevice/getScanSettings',
     /invoke\(\s*['"]getLastDevice['"]/.test(appVue) && /invoke\(\s*['"]getScanSettings['"]/.test(appVue))
 

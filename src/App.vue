@@ -27,6 +27,10 @@
         <span v-if="scanning" class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
         {{ scanning ? 'Scanning...' : 'SCAN FOR DEVICES' }}
       </button>
+      <div class="form-check form-switch ms-3 mb-0">
+        <input class="form-check-input" type="checkbox" id="auto-connect-check" :checked="autoConnect" @change="setAutoConnect($event.target.checked)" />
+        <label class="form-check-label small text-muted" for="auto-connect-check">Auto-connect</label>
+      </div>
     </div>
 
     <div class="list-group shadow-sm mb-4">
@@ -39,6 +43,7 @@
             <h5 class="mb-1">
               <input v-if="editingId === device.deviceId" v-model="tempCustomName" @blur="saveName(device)" @keyup.enter="saveName(device)" class="form-control form-control-sm d-inline-block w-auto" autofocus />
               <span v-else @click="editName(device)" class="cursor-pointer" title="Click to rename">{{ device.customName || device.deviceName }}</span>
+              <span v-if="device.isLast" class="last-used-badge ms-2">(Last used)</span>
             </h5>
           </div>
           <small class="text-muted">{{ device.deviceId }}</small>
@@ -64,6 +69,7 @@
           <h5 class="mb-1">
             <input v-if="editingId === device.deviceId" v-model="tempCustomName" @blur="saveName(device)" @keyup.enter="saveName(device)" class="form-control form-control-sm d-inline-block w-auto" autofocus />
             <span v-else @click="editName(device)" class="cursor-pointer" title="Click to rename">{{ device.customName || device.deviceName }}</span>
+            <span v-if="device.isLast" class="last-used-badge ms-2">(Last used)</span>
           </h5>
           <small class="text-muted">{{ device.deviceId }}</small>
         </div>
@@ -78,50 +84,35 @@
           </button>
         </div>
       </div>
-    </div>
 
-    <!-- Unknown Devices Dropdown -->
-    <div v-if="sortedDevices.unknown.length" class="accordion mb-4" id="unknownDevicesAccordion">
-      <div class="accordion-item">
-        <h2 class="accordion-header" id="headingUnknown">
-          <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseUnknown" aria-expanded="false" aria-controls="collapseUnknown">
-            Unknown or Unsupported Devices ({{ sortedDevices.unknown.length }})
+      <!-- Remembered device, not in this scan -->
+      <div v-if="lastDevice && lastDevice.deviceId && !devices.some(d => d.deviceId === lastDevice.deviceId)" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center opacity-75 bg-light">
+        <div>
+          <h5 class="mb-1">{{ lastDevice.deviceName }} <span class="last-used-badge ms-2">(Last used)</span></h5>
+          <small class="text-muted">{{ lastDevice.deviceId }}</small>
+        </div>
+        <div>
+          <button class="btn btn-primary" :disabled="connected" @click="connectLast">Connect</button>
+        </div>
+      </div>
+
+      <button v-if="sortedDevices.unknown.length" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center text-muted" id="hidden-expander" @click="toggleShowHidden">
+        <span>{{ showHidden ? '▲' : '▼' }} Hidden devices - Unknown or Unsupported ({{ sortedDevices.unknown.length }})</span>
+      </button>
+      <div v-for="device in (showHidden ? sortedDevices.unknown : [])" :key="device.deviceId" class="list-group-item d-flex justify-content-between align-items-center bg-light">
+        <div>
+          <h6 class="mb-0 text-muted">{{ device.deviceName || 'Unnamed Device' }}</h6>
+          <small class="text-muted" style="font-size: 0.75rem;">{{ device.deviceId }}</small>
+        </div>
+        <div>
+          <button v-if="(connected && state.device && state.device.deviceId === device.deviceId) || connectingTo(device)" class="btn btn-sm btn-outline-danger me-2" @click="disconnect">Disconnect</button>
+          <button class="btn btn-sm btn-outline-secondary" :disabled="connected || (connectingTo(device) && !connectStalled)" @click="connect(device)">
+            <span v-if="connectingTo(device) && !connectStalled" class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+            {{ connectingTo(device) ? (connectStalled ? 'Connecting - no response' : 'Connecting...') : 'Connect Anyway' }}
           </button>
-        </h2>
-        <div id="collapseUnknown" class="accordion-collapse collapse" aria-labelledby="headingUnknown" data-bs-parent="#unknownDevicesAccordion">
-          <div class="accordion-body p-0">
-            <div class="list-group list-group-flush">
-              <div v-for="device in sortedDevices.unknown" :key="device.deviceId" class="list-group-item d-flex justify-content-between align-items-center bg-light">
-                <div>
-                  <h6 class="mb-0 text-muted">{{ device.deviceName || 'Unnamed Device' }}</h6>
-                  <small class="text-muted" style="font-size: 0.75rem;">{{ device.deviceId }}</small>
-                </div>
-                <div>
-                  <button v-if="(connected && state.device && state.device.deviceId === device.deviceId) || connectingTo(device)" class="btn btn-sm btn-outline-danger me-2" @click="disconnect">Disconnect</button>
-                  <button class="btn btn-sm btn-outline-secondary" :disabled="connected || (connectingTo(device) && !connectStalled)" @click="connect(device)">
-                    <span v-if="connectingTo(device) && !connectStalled" class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                    {{ connectingTo(device) ? (connectStalled ? 'Connecting - no response' : 'Connecting...') : 'Connect Anyway' }}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
         </div>
       </div>
     </div>
-    <LastDeviceBar
-      :last-device="lastDevice"
-      :auto-connect="autoConnect"
-      :hide-unsupported="hideUnsupported"
-      :hidden-count="shownHiddenCount"
-      :show-hidden="showHidden"
-      :connected="connected"
-      @connect-last="connectLast"
-      @set-auto-connect="setAutoConnect"
-      @set-hide-unsupported="setHideUnsupported"
-      @toggle-show-hidden="toggleShowHidden"
-    />
-
     <LightControls ref="lights" v-if="strip" :strip="strip" @disconnect="disconnect"></LightControls>
     <LightSync ref="sync" v-if="strip" :strip="strip"></LightSync>
   </div>
@@ -130,7 +121,6 @@
 <script>
 import LightControls from "./components/LightControls.vue";
 import LightSync from "./components/LightSync.vue";
-import LastDeviceBar from "./components/LastDeviceBar.vue";
 import Strip from "./models/Strip";
 import MockStrip from "./models/MockStrip";
 import state from "./state";
@@ -229,7 +219,6 @@ export default {
   components: {
     LightControls,
     LightSync,
-    LastDeviceBar,
   },
   data: () => {
     return {
