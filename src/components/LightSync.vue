@@ -45,9 +45,16 @@
           v-if="!strip.syncMode"
           @click="syncColors"
           class="btn btn-primary"
+          :disabled="!segCheck.ok"
         >
           Sync Colors
         </button>
+        <span
+          v-if="!strip.syncMode && !segCheck.ok"
+          class="small segment-problems ms-2 d-inline-block"
+        >
+          {{ segCheck.problems[0] }}
+        </span>
         <button v-if="strip.syncMode" @click="stopSync" class="btn btn-danger">
           Stop Sync
         </button>
@@ -58,7 +65,10 @@
         </div>
 
         <div class="sync">
-          <p>Segments formart: 1,2,3,4</p>
+          <p>
+            Segments format: 1,2,3,4
+            <span class="badge bg-success">{{ segCheck.count }} segments mapped</span>
+          </p>
           <div class="row g-3 align-items-center mb-2">
             <div class="col-2">
               <label for="top-segments" class="col-form-label fw-bold">Top</label>
@@ -140,6 +150,23 @@
           </div>
 
           <button class="btn btn-primary" @click="save">Save</button>
+
+          <div id="segment-status" aria-live="polite" class="small mt-2">
+            <template v-if="segmentStatus">
+              <p v-if="segmentStatus.ok" class="segment-ok mb-1">
+                {{ segmentStatus.count }} segments mapped
+              </p>
+              <ul v-if="segmentStatus.ok" class="segment-rows">
+                <li>top: {{ segmentStatus.normalized.top }}</li>
+                <li>bottom: {{ segmentStatus.normalized.bottom }}</li>
+                <li>left: {{ segmentStatus.normalized.left }}</li>
+                <li>right: {{ segmentStatus.normalized.right }}</li>
+              </ul>
+              <ul v-else class="segment-problems">
+                <li v-for="p in segmentStatus.problems" :key="p">{{ p }}</li>
+              </ul>
+            </template>
+          </div>
         </div>
       </div>
     </div>
@@ -151,6 +178,46 @@ import Capture from "../models/Capture";
 
 const isElectron = typeof window !== "undefined" && window.process && window.process.type;
 const ipcRenderer = isElectron ? window.require("electron").ipcRenderer : null;
+
+// === BEGIN PURE (scripts/harness-segments.cjs extracts this block verbatim) ===
+// validateSegments({left,right,top,bottom}) -> {ok, problems, normalized, count} for the
+// four Video Sync segment fields. Normalizes each field to "1,2,3" (trim, drop empty
+// tokens) and reports empty fields, non-numeric tokens, numbers outside 1..15, and
+// numbers claimed by two fields. Pure: no DOM, no localStorage, no electron, no time.
+function validateSegments(fields) {
+  const problems = [];
+  const normalized = {};
+  const owner = {};
+  for (const name of ["left", "right", "top", "bottom"]) {
+    const tokens = (fields[name] || "").split(",").map((t) => t.trim()).filter((t) => t);
+    normalized[name] = tokens.join(",");
+    if (!tokens.length) {
+      problems.push(name + " is empty");
+      continue;
+    }
+    for (const token of tokens) {
+      if (!/^\d+$/.test(token)) {
+        problems.push(name + ' has non-numeric segment "' + token + '"');
+      } else {
+        const n = parseInt(token, 10);
+        if (n < 1 || n > 15) {
+          problems.push(name + " has segment " + n + ", outside 1..15");
+        } else if (owner[n] === undefined) {
+          owner[n] = name;
+        } else {
+          problems.push("segment " + n + " is in both " + owner[n] + " and " + name);
+        }
+      }
+    }
+  }
+  return {
+    ok: problems.length === 0,
+    problems: problems,
+    normalized: normalized,
+    count: Object.keys(owner).length,
+  };
+}
+// === END PURE ===
 
 export default {
   props: {
@@ -169,7 +236,18 @@ export default {
       cap: null,
       screens: [],
       screenId: null,
+      segmentStatus: null,
     };
+  },
+  computed: {
+    segCheck() {
+      return validateSegments({
+        left: this.left,
+        right: this.right,
+        top: this.top,
+        bottom: this.bottom,
+      });
+    },
   },
   methods: {
     async toggleSegment(segNum) {
@@ -200,6 +278,7 @@ export default {
     },
 
     async syncColors() {
+      if (!this.segCheck.ok) return; // tray/IPC path has no button to disable
       this.cap = new Capture(this.screenId);
       window.cap = this.cap;
       this.updateSegments();
@@ -209,19 +288,31 @@ export default {
     },
     updateSegments() {
       if (this.cap == null) return;
-      this.cap.segments.left = this.left.split(",");
-      this.cap.segments.top = this.top.split(",");
-      this.cap.segments.right = this.right.split(",");
-      this.cap.segments.bottom = this.bottom.split(",");
-    },
-    save() {
-      let segments = {
+      const v = validateSegments({
         left: this.left,
         right: this.right,
         top: this.top,
         bottom: this.bottom,
-      };
-      localStorage.setItem("segments", JSON.stringify(segments));
+      });
+      this.cap.segments.left = v.normalized.left.split(",");
+      this.cap.segments.top = v.normalized.top.split(",");
+      this.cap.segments.right = v.normalized.right.split(",");
+      this.cap.segments.bottom = v.normalized.bottom.split(",");
+    },
+    save() {
+      const check = validateSegments({
+        left: this.left,
+        right: this.right,
+        top: this.top,
+        bottom: this.bottom,
+      });
+      this.segmentStatus = check;
+      if (!check.ok) return;
+      this.left = check.normalized.left;
+      this.right = check.normalized.right;
+      this.top = check.normalized.top;
+      this.bottom = check.normalized.bottom;
+      localStorage.setItem("segments", JSON.stringify(check.normalized));
       this.updateSegments();
     },
     loadSegments() {
@@ -269,5 +360,19 @@ export default {
 }
 video {
   max-width: 200px;
+}
+.segment-ok {
+  color: var(--sage-text);
+  font-weight: 600;
+}
+.segment-rows {
+  color: var(--paper-ink);
+  margin: 0;
+  padding-left: 1.1em;
+}
+.segment-problems {
+  color: #b23c2e;
+  margin: 0;
+  padding-left: 1.1em;
 }
 </style>
