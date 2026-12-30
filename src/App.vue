@@ -508,6 +508,18 @@ export default {
       if (ipcRenderer) ipcRenderer.send("armAutoConnect");
       await this.runRequestDevice("AUTOCONNECT");
     },
+    async powerFromTray(on) {
+      // Tray power: a pure GATT write on the already-connected strip, so no user
+      // gesture is needed (unlike requestDevice). The tray tells us, we command.
+      if (!this.strip) {
+        if (ipcRenderer) ipcRenderer.send("trayNoStrip");
+        return;
+      }
+      const lights = this.$refs.lights;
+      const ok = on ? await this.strip.turnOn() : await this.strip.turnOff();
+      if (lights) lights.isOn = !!on;
+      if (lights && lights.mark) lights.mark(ok === undefined ? "sent" : "sent", on ? "turnOn" : "turnOff");
+    },
     async setAutoConnect(value) {
       const on = !!value;
       this.autoConnect = on;
@@ -572,6 +584,9 @@ export default {
     // can show a balloon, since LightSync (the trigger owner) is not mounted yet.
     ipcRenderer.on("tray-toggle", (event, on) => {
       if (!this.strip) ipcRenderer.send("trayNoStrip");
+    });
+    ipcRenderer.on("tray-power", (event, on) => {
+      this.powerFromTray(on);
     });
     // F1 + F4 settings load before the first scan, so the bar shows the
     // remembered device and the table filter matches the persisted flags.

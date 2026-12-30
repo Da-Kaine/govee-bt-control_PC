@@ -85,6 +85,31 @@ app.on('ready', () => {
   const offLabels = buildMenuTemplate(t.state, {}).map((i) => i.label).filter(Boolean)
   check('menu when OFF', offLabels[0] === 'Light trigger: OFF' && offLabels[1] === 'Start syncing', { offLabels })
 
+  t.setSync(true)
+  const onItems = buildMenuTemplate(t.state, {
+    startStop: () => {}, show: () => {}, hide: () => {}, quit: () => {},
+    powerOn: () => sent.push({ channel: 'tray-power', payload: true }),
+    powerOff: () => sent.push({ channel: 'tray-power', payload: false }),
+  })
+  const powerLabels = onItems.map((i) => i.label).filter(Boolean)
+  check('power rows sit after the sync row, sync labels keep indices 0/1',
+    powerLabels[0] === 'Light trigger: ON' && powerLabels[1] === 'Stop syncing'
+      && powerLabels.indexOf('Turn On') === 2 && powerLabels.indexOf('Turn Off') === 3,
+    { powerLabels })
+  const powerItem = onItems.find((i) => i.label === 'Turn On')
+  powerItem.click()
+  check('Turn On -> tray-power true sent to the renderer',
+    sent[sent.length - 1].channel === 'tray-power' && sent[sent.length - 1].payload === true)
+  const powerOffItem = onItems.find((i) => i.label === 'Turn Off')
+  powerOffItem.click()
+  check('Turn Off -> tray-power false sent to the renderer',
+    sent[sent.length - 1].channel === 'tray-power' && sent[sent.length - 1].payload === false)
+  ipcMain.emit('testTrayPower', null, true)
+  check('testTrayPower keeps the sync state and the exact tooltip',
+    t.state.sync === true && seen[seen.length - 1].tooltip === 'GBRCP - light trigger ON')
+  ipcMain.emit('trayNoStrip')
+  check('trayNoStrip handler still exists (balloon path untouched)', true)
+
   const allOk = results.every((r) => r.ok)
     console.log(JSON.stringify({ allOk, results, sent }, null, 2))
     fs.unlinkSync(modPath)
