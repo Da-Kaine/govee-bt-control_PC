@@ -1,7 +1,7 @@
 {
   "name": "govee-bt-control-pc",
   "productName": "Govee BT RGB Control PC",
-  "version": "1.1.10",
+  "version": "1.1.11",
   "private": true,
   "description": "Govee BT RGB Control PC (GBRCP) is a Bluetooth LED client for PC",
   "scripts": {
