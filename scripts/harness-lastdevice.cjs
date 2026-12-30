@@ -267,6 +267,10 @@ async function main() {
     /ipcRenderer\.send\(\s*['"]rememberDevice['"]/.test(appVue))
   check('App.vue sends armAutoConnect',
     /ipcRenderer\.send\(\s*['"]armAutoConnect['"]/.test(appVue))
+  check('App.vue stages a startup auto-scan completed by the first window gesture',
+    appVue.includes('async startupAutoScan()') && appVue.includes('await this.armFirstGesture();')
+      && appVue.includes('window.addEventListener("click"') && appVue.includes('namePrefix'),
+    { staged: appVue.includes('async startupAutoScan()') })
   check('App.vue renders a (Last used) row in the list',
     appVue.includes('last-used-badge') && appVue.includes('(Last used)'))
   check('App.vue has an expander row',

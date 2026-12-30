@@ -380,10 +380,19 @@ export default {
       if (record && record.deviceId) this.lastDevice = record;
     },
     requestDeviceOptions() {
-      return {
-        optionalServices: OPTIONAL_SERVICES,
-        acceptAllDevices: true,
-      };
+      const staged = this.lastDevice && this.autoConnect
+        && this.lastDevice.deviceName
+        && !isUnnamedName(this.lastDevice.deviceName);
+      const options = { optionalServices: OPTIONAL_SERVICES };
+      if (staged) {
+        // Pre-filter: the remembered device is the only chooser row, so the
+        // window's single click selects it; pickAuto confirms the id (deviceStore.js
+        // line 112) and the background callback resolves it.
+        options.filters = [{ namePrefix: this.lastDevice.deviceName }];
+      } else {
+        options.acceptAllDevices = true;
+      }
+      return options;
     },
     logRejection(prefix, error) {
       const message = error && error.message ? error.message : String(error);
@@ -427,6 +436,52 @@ export default {
       } finally {
         this.scanning = false;
       }
+    },
+    async startupAutoScan() {
+      // Startup auto-scan: one staged requestDevice, completed by the window's
+      // first user gesture. Web Bluetooth refuses a requestDevice with no gesture
+      // (SecurityError), so the mount-time attempt only arms the chooser options
+      // and logs AUTOSCAN REJECTED; the first window click re-runs this method
+      // and the main process auto-picks the remembered device - no Connect press.
+      if (!ipcRenderer || this.connected || this.connecting || this.scanning) return null;
+      const isMock = await ipcRenderer.invoke("isMock");
+      if (isMock) {
+        this.devices = MOCK_DEVICES.map((device) => ({ ...device }));
+        const target = (this.lastDevice && this.lastDevice.deviceId
+          && this.devices.find((device) => device.deviceId === this.lastDevice.deviceId))
+          || this.devices[0];
+        if (target) await this.connect(target);
+        return target;
+      }
+      ipcRenderer.send("armAutoConnect");
+      const device = await this.runRequestDevice("AUTOSCAN");
+      if (device) {
+        // The chooser closed with the remembered device; LightControls is mounted
+        // on `strip`, so mirror its state on the device that Govee powers on.
+        const lights = this.$refs.lights;
+        if (lights) lights.isOn = true;
+        this.markStartupConnected(device);
+        return device;
+      }
+      return null;
+    },
+    async armFirstGesture() {
+      // Mount-time staging. getScanSettings has already applied autoConnect and the
+      // remembered record (App.vue mounted, lines 533-536), so the staged options
+      // are pre-filtered to the remembered device name.
+      if (!ipcRenderer) return;
+      const isMock = await ipcRenderer.invoke("isMock");
+      if (isMock) { await this.startupAutoScan(); return; }
+      if (!this.autoConnect) return;
+      const done = await this.startupAutoScan();
+      if (done) return;
+      // One-shot first-click handler: the gesture the staged chooser needs.
+      window.addEventListener("click", () => { this.startupAutoScan(); }, { once: true });
+    },
+    markStartupConnected(device) {
+      this.lastConnectedId = device.deviceId;
+      localStorage.setItem("lastConnectedId", device.deviceId);
+      localStorage.setItem("lastConnectedName", device.deviceName);
     },
     async connectLast() {
       const isMock = ipcRenderer ? await ipcRenderer.invoke("isMock") : false;
@@ -524,6 +579,7 @@ export default {
     if (record && record.deviceId) this.lastDevice = record;
     const settings = await ipcRenderer.invoke("getScanSettings");
     this.applyScanSettings(settings);
+    await this.armFirstGesture();
   },
 };
 </script>
