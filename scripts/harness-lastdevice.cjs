@@ -288,6 +288,10 @@ async function main() {
       && !/includes\(\s*['"]govee['"]\s*\)/.test(appVue)
       && !/includes\(\s*['"]h619['"]\s*\)/.test(appVue))
 
+  // v1.1.10: scanned rows carry isLast so the (Last used) badge renders beside scanned names.
+  check('App.vue sets isLast on scanned devices from lastDevice (badge in scanned rows)',
+    appVue.includes('isLast: !!(this.lastDevice && this.lastDevice.deviceId === device.deviceId),'))
+
   const allOk = results.every((r) => r.ok)
   console.log(JSON.stringify({ allOk, results }))
   try { fs.rmSync(tmpDir, { recursive: true, force: true }) } catch (e) { /* scratch GC handles it */ }

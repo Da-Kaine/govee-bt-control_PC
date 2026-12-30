@@ -280,6 +280,7 @@ export default {
           customName: this.favorites[device.deviceId]?.name || "",
           isFavorite: !!this.favorites[device.deviceId],
           isLastConnected: device.deviceId === this.lastConnectedId,
+          isLast: !!(this.lastDevice && this.lastDevice.deviceId === device.deviceId),
           editing: false
         };
 
