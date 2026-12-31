@@ -1,0 +1,314 @@
+/* Paper Light theme — design language copied from t5-paper-light.html.
+   Imported after bootstrap in main.js so these rules win the cascade. */
+:root {
+  --paper-bg: #fafaf8;
+  --paper-panel: #ffffff;
+  --paper-hairline: #e6e6e2;
+  --paper-ink: #2b2b2b;
+  --paper-ink-strong: #1f1f1f;
+  --paper-muted: #9a9a94;
+  --sage: #5a8f66;
+  --sage-text: #2f5d43;
+  --sage-fill: #7ba386;
+  --sage-pill: #f1f6f2;
+  --sage-pill-border: #cddbd2;
+  --sage-pill-text: #46614a;
+}
+
+html,
+body {
+  background: var(--paper-bg);
+  color: var(--paper-ink);
+}
+
+.app-title {
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--paper-ink-strong);
+}
+
+.app-version {
+  font-size: 12px;
+  color: var(--paper-muted);
+  margin-top: 4px;
+}
+
+.help {
+  background: var(--paper-panel);
+  border: 1px solid var(--paper-hairline);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 13px;
+  color: #6b6b6b;
+}
+
+/* Panels */
+.card {
+  background: var(--paper-panel);
+  border: 1px solid var(--paper-hairline);
+  border-radius: 10px;
+}
+
+.card-header {
+  background: var(--paper-panel);
+  border-bottom: 1px solid var(--paper-hairline);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--paper-muted);
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+}
+
+/* Ghost buttons; sage outline for primary actions */
+.btn {
+  border: 1px solid #d9d9d4;
+  border-radius: 8px;
+  background: var(--paper-panel);
+  color: #3b3b3b;
+  font-size: 13px;
+}
+
+.btn.btn-primary,
+.btn.btn-success,
+.btn.btn-danger,
+.btn.btn-dark {
+  border-color: var(--sage);
+  background: var(--paper-panel);
+  color: var(--sage-text);
+}
+
+.btn.btn-primary:hover,
+.btn.btn-success:hover,
+.btn.btn-danger:hover,
+.btn.btn-dark:hover {
+  background: var(--sage-pill);
+  color: var(--sage-text);
+}
+
+.btn.btn-secondary {
+  color: #3b3b3b;
+}
+
+.btn.btn-secondary:hover {
+  background: #f6f6f4;
+  color: #3b3b3b;
+}
+
+.btn.btn-link {
+  border-color: transparent;
+  color: var(--sage-text);
+}
+
+.btn.disabled,
+.btn:disabled {
+  opacity: 0.5;
+}
+
+/* Status pills / tags */
+.badge {
+  font-weight: 500;
+}
+
+.badge.bg-success {
+  background: var(--sage-pill);
+  border: 1px solid var(--sage-pill-border);
+  border-radius: 14px;
+  color: var(--sage-pill-text);
+  font-size: 10px;
+  letter-spacing: 1.2px;
+  padding: 4px 10px;
+}
+
+.badge.bg-secondary {
+  background: #f6f6f4;
+  border: 1px solid var(--paper-hairline);
+  border-radius: 14px;
+  color: var(--paper-muted);
+  font-size: 10px;
+  padding: 4px 10px;
+}
+
+/* Last-device bar reads as the sage status pill from the mockup */
+.last-device-bar {
+  background: var(--sage-pill);
+  border-color: var(--sage-pill-border);
+  color: var(--sage-pill-text);
+}
+
+/* Section labels: muted uppercase small-caps */
+.section-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--paper-muted);
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+}
+
+/* Tables */
+.table {
+  --bs-table-bg: transparent;
+  --bs-table-border-color: #ececec;
+  --bs-table-hover-bg: #f7f7f4;
+  --bs-table-striped-bg: #f7f7f4;
+  font-size: 13px;
+}
+
+.table thead th {
+  font-size: 11px;
+  color: var(--paper-muted);
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--paper-hairline);
+}
+
+.table tbody tr {
+  border-bottom: 1px solid #ececec;
+}
+
+/* Inputs */
+.form-control,
+.form-select {
+  border: 1px solid #d9d9d4;
+  border-radius: 8px;
+  background: var(--paper-panel);
+  color: var(--paper-ink);
+  font-size: 13px;
+}
+
+.form-check-input:checked {
+  background-color: var(--sage);
+  border-color: var(--sage);
+}
+
+/* Sliders: hairline track, sage fill, white knob */
+.vue-slider-rail {
+  background: var(--paper-hairline);
+  border-radius: 4px;
+}
+
+.vue-slider-process {
+  background: var(--sage-fill);
+}
+
+.vue-slider-dot-handle {
+  background: var(--paper-panel);
+  border: 2px solid var(--sage-fill);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+.vue-slider-dot-tooltip-inner {
+  background: var(--sage-pill-text);
+  border-color: var(--sage-pill-text);
+  font-size: 12px;
+}
+
+/* Color picker swatch */
+.pcr-button {
+  border: 1px solid #d9d9d4;
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+#color-viewer {
+  border: 1px solid #d9d9d4;
+  border-radius: 8px;
+  background: var(--paper-panel);
+}
+
+.last-used-badge { color: var(--sage-text); font-weight: 700; font-size: 0.85em; white-space: nowrap; }
+.list-group-item-action#hidden-expander { text-align: left; }
+
+/* ===== T6 compact fit for the 786x543 client viewport ===== */
+html, body { height: 100%; overflow: hidden; }
+.container.ui-shell { height: 100vh; max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 4px; }
+.ui-shell > * { flex: 0 0 auto; }
+.app-title { font-size: 17px; line-height: 22px; }
+.app-version { font-size: 11px; line-height: 15px; margin-top: 0; }
+.help { padding: 6px 12px; font-size: 12px; line-height: 15px; }
+.help .btn.btn-sm { height: 24px; padding: 2px 8px; font-size: 12px; }
+.card { border-radius: 8px; }
+.devices-head { flex: 0 0 30px; }
+.devices-head h2, .devices-head .h4 { font-size: 15px; line-height: 20px; }
+.devices-head .btn.btn-primary.px-4 { height: 26px; padding: 3px 14px; font-size: 12px; line-height: 16px; }
+.devices-head .badge.bg-success, .devices-head .badge.bg-secondary, .devices-head .badge.bg-warning { font-size: 10px; padding: 3px 8px; }
+.devices-head .form-switch .form-check-input { width: 22px; height: 12px; margin-top: 0; }
+.list-group { flex: 0 1 150px; min-height: 48px; max-height: 150px; overflow-y: auto; }
+.list-group-item { padding: 5px 12px; font-size: 13px; line-height: 18px; }
+.list-group-item h5, .list-group-item h6 { font-size: 13px; line-height: 18px; margin: 0 !important; }
+.list-group-item small { font-size: 11px; line-height: 14px; }
+.dev-line { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+.list-group-item .btn.btn-primary, .list-group-item .btn.btn-sm, .list-group-item .btn.btn-outline-danger, .list-group-item .btn.btn-outline-primary, .list-group-item .btn.btn-outline-warning { height: 24px; padding: 2px 8px; font-size: 12px; line-height: 16px; }
+#hidden-expander { height: 26px; padding: 4px 12px; font-size: 12px; line-height: 16px; }
+.controls-card .card-body { padding: 8px 12px; }
+.controls-head { flex: 0 0 26px; }
+.controls-head h5.card-title, .controls-card h5.card-title { font-size: 14px; line-height: 18px; }
+.controls-head .btn, .controls-card .card-body > div:last-child .btn { height: 26px; padding: 3px 10px; font-size: 12px; line-height: 16px; }
+.color-row { margin: 4px 0 0; }
+.color-row .form-group { margin: 0 !important; }
+.color-row .section-label, .mode-block .section-label { margin-bottom: 2px !important; }
+.pcr-button { width: 26px; height: 26px; }
+.vue-slider { height: 14px; }
+.vue-slider-rail { height: 6px; }
+.vue-slider-dot-handle { width: 14px; height: 14px; border-width: 2px; }
+.vue-slider-dot-tooltip-inner { font-size: 10px; padding: 1px 4px; }
+.status-line { font-size: 12px; line-height: 14px; margin: 4px 0 0 !important; }
+.mode-block { margin: 4px 0 0 !important; }
+.section-label { font-size: 10px; line-height: 13px; }
+.btn-group.mode-row { height: 26px; flex-wrap: nowrap; }
+.btn-group.mode-row .btn { height: 26px; padding: 3px 8px; font-size: 12px; line-height: 16px; }
+.command-row { margin-top: 4px; }
+#inputPassword2 { width: 240px; height: 26px; padding: 3px 8px; font-size: 12px; }
+.sync-card { flex: 0 0 auto; }
+.sync-card .card-header { height: 24px; padding: 4px 12px; font-size: 12px; line-height: 16px; }
+.sync-card .card-body { max-height: 112px; overflow-y: auto; padding: 8px 12px; }
+.sync-card video { display: none; }
+.sync-block, .sync-card .sync { margin: 0 0 6px !important; }
+.sync-card p { font-size: 12px; line-height: 15px; margin-bottom: 4px; }
+.sync-card .btn-group { height: 26px; flex-wrap: nowrap; }
+.sync-card .btn-group .btn { height: 26px; padding: 3px 8px; font-size: 12px; line-height: 16px; }
+.sync-card select, .sync-card .btn.btn-primary, .sync-card .btn.btn-danger, .sync-card .btn.btn-secondary { height: 26px; padding: 3px 10px; font-size: 12px; line-height: 16px; }
+.sync-card select { width: 180px; }
+#color-viewer { min-height: 24px; padding: 4px 8px; margin: 0 0 6px !important; }
+.sync .row { margin: 0 0 4px !important; }
+.sync input.form-control-sm { height: 26px; font-size: 12px; padding: 3px 8px; }
+.sync .col-form-label { font-size: 12px; line-height: 15px; padding: 0; }
+.sync .form-text { font-size: 10px; line-height: 12px; margin: 0; }
+/* T6 fit pass 2: margins, wrapped rows, help card */
+.app-title, .app-version { margin: 0 !important; }
+.ui-shell > .card:first-of-type > .card-body { padding: 0; }
+.help { padding: 6px 12px; font-size: 12px; line-height: 15px; }
+.help p { flex: 1 1 auto; margin-right: 8px; }
+.help .btn { height: 24px; padding: 3px 8px; font-size: 12px; line-height: 16px; flex: 0 0 auto; }
+.controls-card .card-body > div + div { margin-top: 4px; }
+.color-row, .command-row { flex-wrap: nowrap; }
+.color-row .form-group { display: flex; align-items: center; gap: 6px; }
+.color-row .section-label, .color-row .pcr-button { flex: 0 0 auto; }
+.color-row .vue-slider { flex: 1 1 auto; min-width: 60px; }
+.command-row > div:not(.col-auto) { flex: 1 1 auto; }
+#inputPassword2, .command-row .btn, .command-row > div.col-auto { flex: 0 0 auto; }
+/* T6 fit pass 3: card margins, single-line help/command text, row heights */
+.ui-shell > * { margin: 0 !important; }
+.ui-shell .card { margin: 0 !important; }
+.help p { font-size: 11px; line-height: 15px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.help .btn { height: 16px; padding: 0 8px; line-height: 15px; }
+.controls-card .card-body { padding: 8px 12px 12px; }
+.controls-head .btn { height: 26px; padding: 3px 8px; font-size: 12px; line-height: 15px; }
+.color-row .form-label, .color-row label { margin-bottom: 0; line-height: 15px; }
+.mode-block .section-label { margin: 0; line-height: 13px; }
+.command-row > div:not(.col-auto) { min-width: 0; }
+.command-row small { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 24px; font-size: 11px; }
+/* T6 fit pass 4: help-card body, btn-sm specificity, row gutters */
+.help-card > .card-body { padding: 0; }
+.help .btn.btn-sm { height: 16px; padding: 0 8px; line-height: 15px; }
+.color-row, .command-row { --bs-gutter-y: 0; }
+/* T6 fit pass 5: list height, form-group margin */
+.list-group { height: 150px; }
+.color-row .form-group { margin-bottom: 0; }
+/* T6 fit pass 7: card-body gaps 2px, head gap 3px */
+.controls-card .card-body > div + div { margin-top: 2px; }
+.controls-card .card-body > .controls-head + div { margin-top: 3px; }
+/* T6 fit pass 6: pcr size, label margins, card min-height */
+.pcr-button { height: 26px !important; width: 26px !important; padding: 5px !important; }
+.color-row .form-label, .color-row label, .mode-block .section-label { margin-bottom: 0 !important; }
+.controls-card { min-height: 210px; }
+.list-group { height: auto; }

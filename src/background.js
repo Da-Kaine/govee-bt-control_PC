@@ -112,6 +112,11 @@ async function createWindow() {
   })
   // Notification-area icon: left-click toggles the light trigger (video sync).
   const tray = createTray({ getWindow: () => win, isTest: TRAY_TEST })
+  // Startup auto-scan: App.vue stages one requestDevice on mount; the window's
+  // first click fires it, armAutoConnect (ipcMain.on above) makes the next
+  // select-bluetooth-device event an explicit auto-pick, and pickAuto resolves
+  // the stored callback with the remembered device id. Web Bluetooth demands
+  // that first click: a window with no gesture can never complete the chooser.
 
   if (process.env.WEBPACK_DEV_SERVER_URL) {
     // Load the url of the dev server if in development mode
@@ -143,6 +148,7 @@ app.on('activate', () => {
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 app.on('ready', async () => {
+  deviceStore.migrate() // v1.1.1: one-time copy of legacy %APPDATA%\rgb lastDevice.json
   if (isDevelopment && !process.env.IS_TEST) {
     // Install Vue Devtools
     try {

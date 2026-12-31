@@ -33,15 +33,17 @@ function iconPath(file) {
 
 // Menu template, split out so a verification run can read the labels without a
 // real tray. Handlers are injected (toggle + show/hide/quit).
-export function buildMenuTemplate(state, { startStop, show, hide, quit }) {
+export function buildMenuTemplate(state, { startStop, show, hide, quit, powerOn, powerOff }) {
   return [
     { label: state.sync ? 'Light trigger: ON' : 'Light trigger: OFF', enabled: false },
     { label: state.sync ? 'Stop syncing' : 'Start syncing', click: startStop },
+    { label: 'Turn On', click: powerOn },
+    { label: 'Turn Off', click: powerOff },
     { type: 'separator' },
     { label: 'Show window', click: show },
     { label: 'Hide window', click: hide },
     { type: 'separator' },
-    { label: 'Quit govee-bt-control_PC', click: quit },
+    { label: 'Quit GBRCP', click: quit },
   ]
 }
 
@@ -67,10 +69,20 @@ export default function createTray({ getWindow, isTest = false, onSet = null }) 
     if (win) win.hide()
   }
 
+  // Tray power: pure GATT write on the already-connected strip, so a tray click
+  // can send it — no user gesture needed (unlike requestDevice). The tray reports
+  // the power state through the same setSync path the renderer syncs with.
+  const setPower = (on) => {
+    setSync(!!on)
+    send('tray-power', !!on)
+  }
+  const powerOn = () => setPower(true)
+  const powerOff = () => setPower(false)
+
   function setSync(on) {
     state.sync = !!on
     tray.setImage(iconPath(state.sync ? ICON.on : ICON.off))
-    tray.setToolTip(state.sync ? 'govee-bt-control_PC - light trigger ON' : 'govee-bt-control_PC - light trigger off')
+    tray.setToolTip(state.sync ? 'GBRCP - light trigger ON' : 'GBRCP - light trigger off')
     tray.setContextMenu(
       Menu.buildFromTemplate(
         buildMenuTemplate(state, {
@@ -78,6 +90,8 @@ export default function createTray({ getWindow, isTest = false, onSet = null }) 
           show: showWindow,
           hide: hideWindow,
           quit: () => app.quit(),
+          powerOn,
+          powerOff,
         }),
       ),
     )
@@ -101,12 +115,20 @@ export default function createTray({ getWindow, isTest = false, onSet = null }) 
   ipcMain.on('syncState', (_event, on) => setSync(!!on))
 
   // No strip connected yet: say so in a balloon instead of silently doing nothing.
+  // Balloon limit: Electron 13 displayBalloon's activationClick fires as Windows
+  // toast activation, never as a user gesture, so it can never open a Web Bluetooth
+  // chooser — activation only opens the window. Power needs no gesture, so the
+  // balloon wires to the same power handler setPower.
   ipcMain.on('trayNoStrip', () => {
     tray.displayBalloon({
-      title: 'govee-bt-control_PC light trigger',
+      title: 'GBRCP light trigger',
       content: 'Connect a strip in the app first, then click the tray icon.',
+      activationClick: showWindow,
     })
   })
+
+  ipcMain.on('tray-power', (_event, on) => setPower(!!on))
+  ipcMain.on('testTrayPower', (_event, on) => setPower(!!on))
 
   // Test hook: lets a verification run fire the exact handler the physical click
   // uses (tray clicks cannot be simulated programmatically).

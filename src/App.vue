@@ -1,64 +1,44 @@
 <template>
-  <div class="container mt-4">
-    <h1 class="text-center rainbow rainbow_text_animated">govee-bt-control_PC</h1>
+  <div class="container ui-shell">
+    <h1 class="text-center app-title">Govee BT RGB Control PC</h1>
+    <div class="text-center app-version">GBRCP v1.1.12</div>
 
-    <div class="card mb-4 shadow-sm border-0 bg-light">
+    <div class="card help-card shadow-sm border-0 bg-light">
       <div class="card-body">
-        <div class="help">
-          <p class="mb-2">
-            This software has been tested on H619E, your mileage may vary. This is not the official control software and is in no way associated with Govee. This software is provided as is with no guarantees and using it may void your warranty; please proceed with caution.
-          </p>
-          <ul class="text-muted small">
-            <li>This software requires Bluetooth connectivity and your PC should be in close range with the strip controller.</li>
-            <li>Click scan to connect to your LED strip.</li>
-            <li>Note that the LED strip controller can only connect to one device via Bluetooth. You may have to turn off Bluetooth on your phone so as to disconnect your phone from the LED controller and make the controller discoverable on PC.</li>
-          </ul>
-          <button @click="openHelp" class="btn btn-sm btn-outline-secondary float-end">Documentation</button>
+        <div class="help d-flex justify-content-between align-items-center gap-2">
+          <p class="mb-0">Tested on H619E; not official Govee software, use at your own risk. The strip pairs with one device, so switch Bluetooth off on your phone before scanning.</p>
+          <button @click="openHelp" class="btn btn-sm btn-outline-secondary">Documentation</button>
         </div>
       </div>
     </div>
 
-    <div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex justify-content-between align-items-center devices-head">
       <h2 class="h4 mb-0 fw-bold">Devices</h2>
+      <span v-if="connected && state.device" class="badge bg-success me-2">Connected: {{ state.device.customName || state.device.deviceName }}</span><span v-else-if="connectStalled && state.device" class="badge bg-warning text-dark me-2">Connecting - no response from {{ state.device.customName || state.device.deviceName }}</span><span v-else-if="connecting && state.device" class="badge bg-warning text-dark me-2"><span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Connecting: {{ state.device.customName || state.device.deviceName }}</span><span v-else class="badge bg-secondary me-2">Not connected</span>
       <button @click="scan" class="btn btn-primary px-4 shadow-sm rounded-pill" :disabled="scanning">
         <span v-if="scanning" class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
         {{ scanning ? 'Scanning...' : 'SCAN FOR DEVICES' }}
       </button>
+      <div class="form-check form-switch ms-3 mb-0">
+        <input class="form-check-input" type="checkbox" id="auto-connect-check" :checked="autoConnect" @change="setAutoConnect($event.target.checked)" />
+        <label class="form-check-label small text-muted" for="auto-connect-check">Auto-connect</label>
+      </div>
+      <div class="form-check form-switch ms-3 mb-0">
+        <input class="form-check-input" type="checkbox" id="show-all-check" :checked="!hideUnsupported" @change="setHideUnsupported(!$event.target.checked)" />
+        <label class="form-check-label small text-muted" for="show-all-check">Show all devices</label>
+      </div>
     </div>
 
-    <div class="list-group shadow-sm mb-4">
+    <div class="list-group shadow-sm">
       <!-- Pinned / Last Connected / Favorites -->
       <div v-for="device in sortedDevices.pinned" :key="device.deviceId" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center border-primary border-start border-4" :class="{'opacity-75 bg-light': device.isOffline}">
-        <div>
-          <div class="d-flex align-items-center">
-            <span class="badge bg-primary me-2">{{ device.isLastConnected ? 'Last Connected' : 'Favorite' }}</span>
-            <span v-if="device.isOffline" class="badge bg-secondary me-2">Offline</span>
-            <h5 class="mb-1">
-              <input v-if="editingId === device.deviceId" v-model="tempCustomName" @blur="saveName(device)" @keyup.enter="saveName(device)" class="form-control form-control-sm d-inline-block w-auto" autofocus />
-              <span v-else @click="editName(device)" class="cursor-pointer" title="Click to rename">{{ device.customName || device.deviceName }}</span>
-            </h5>
-          </div>
-          <small class="text-muted">{{ device.deviceId }}</small>
-        </div>
-        <div>
-          <button class="btn btn-sm btn-outline-warning me-2" @click="toggleFavorite(device)">
-            {{ isFavorite(device) ? '★' : '☆' }}
-          </button>
-          <button v-if="device.isOffline" class="btn btn-outline-primary" @click="scan">
-            Scan to Connect
-          </button>
-          <button v-else class="btn btn-primary" :disabled="connected" @click="connect(device)">
-            {{ connected && state.device?.deviceId === device.deviceId ? 'Connected' : 'Connect' }}
-          </button>
-        </div>
-      </div>
-
-      <!-- Other Supported Devices -->
-      <div v-for="device in sortedDevices.supported" :key="device.deviceId" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
-        <div>
-          <h5 class="mb-1">
+        <div class="dev-line">
+          <span class="badge bg-primary me-2">{{ device.isLastConnected ? 'Last Connected' : 'Favorite' }}</span>
+          <span v-if="device.isOffline" class="badge bg-secondary me-2">Offline</span>
+          <h5 class="mb-0">
             <input v-if="editingId === device.deviceId" v-model="tempCustomName" @blur="saveName(device)" @keyup.enter="saveName(device)" class="form-control form-control-sm d-inline-block w-auto" autofocus />
             <span v-else @click="editName(device)" class="cursor-pointer" title="Click to rename">{{ device.customName || device.deviceName }}</span>
+            <span v-if="device.isLast" class="last-used-badge ms-2">(Last used)</span>
           </h5>
           <small class="text-muted">{{ device.deviceId }}</small>
         </div>
@@ -66,60 +46,75 @@
           <button class="btn btn-sm btn-outline-warning me-2" @click="toggleFavorite(device)">
             {{ isFavorite(device) ? '★' : '☆' }}
           </button>
-          <button class="btn btn-primary" :disabled="connected" @click="connect(device)">
-            Connect
+          <button v-if="(connected && state.device && state.device.deviceId === device.deviceId) || connectingTo(device)" class="btn btn-outline-danger me-2" @click="disconnect">Disconnect</button>
+          <button v-if="device.isOffline" class="btn btn-outline-primary" @click="scan">
+            Scan to Connect
+          </button>
+          <button v-else class="btn btn-primary" :disabled="connected || (connectingTo(device) && !connectStalled)" @click="connect(device)">
+            <span v-if="connectingTo(device) && !connectStalled" class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+            {{ connectingTo(device) ? (connectStalled ? 'Connecting - no response' : 'Connecting...') : (connected && state.device?.deviceId === device.deviceId ? 'Connected' : 'Connect') }}
+          </button>
+        </div>
+      </div>
+
+      <!-- Other Supported Devices -->
+      <div v-for="device in sortedDevices.supported" :key="device.deviceId" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+        <div class="dev-line">
+          <h5 class="mb-0">
+            <input v-if="editingId === device.deviceId" v-model="tempCustomName" @blur="saveName(device)" @keyup.enter="saveName(device)" class="form-control form-control-sm d-inline-block w-auto" autofocus />
+            <span v-else @click="editName(device)" class="cursor-pointer" title="Click to rename">{{ device.customName || device.deviceName }}</span>
+            <span v-if="device.isLast" class="last-used-badge ms-2">(Last used)</span>
+          </h5>
+          <small class="text-muted">{{ device.deviceId }}</small>
+        </div>
+        <div>
+          <button class="btn btn-sm btn-outline-warning me-2" @click="toggleFavorite(device)">
+            {{ isFavorite(device) ? '★' : '☆' }}
+          </button>
+          <button v-if="(connected && state.device && state.device.deviceId === device.deviceId) || connectingTo(device)" class="btn btn-outline-danger me-2" @click="disconnect">Disconnect</button>
+          <button class="btn btn-primary" :disabled="connected || (connectingTo(device) && !connectStalled)" @click="connect(device)">
+            <span v-if="connectingTo(device) && !connectStalled" class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+            {{ connectingTo(device) ? (connectStalled ? 'Connecting - no response' : 'Connecting...') : 'Connect' }}
+          </button>
+        </div>
+      </div>
+
+      <!-- Remembered device, not in this scan -->
+      <div v-if="lastDevice && lastDevice.deviceId && !devices.some(d => d.deviceId === lastDevice.deviceId)" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center opacity-75 bg-light">
+        <div class="dev-line">
+          <h5 class="mb-0">{{ lastDevice.deviceName }} <span class="last-used-badge ms-2">(Last used)</span></h5>
+          <small class="text-muted">{{ lastDevice.deviceId }}</small>
+        </div>
+        <div>
+          <button class="btn btn-primary" :disabled="connected" @click="connectLast">Connect</button>
+        </div>
+      </div>
+
+      <button v-if="hideUnsupported && sortedDevices.unknown.length" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center text-muted" id="hidden-expander" @click="toggleShowHidden">
+        <span>{{ showHidden ? '▲' : '▼' }} Hidden devices - Unknown or Unsupported ({{ sortedDevices.unknown.length }})</span>
+      </button>
+      <div v-for="device in ((showHidden || !hideUnsupported) ? sortedDevices.unknown : [])" :key="device.deviceId" class="list-group-item d-flex justify-content-between align-items-center bg-light">
+        <div class="dev-line">
+          <h6 class="mb-0 text-muted">{{ device.deviceName || 'Unnamed Device' }}</h6>
+          <small class="text-muted" style="font-size: 0.75rem;">{{ device.deviceId }}</small>
+        </div>
+        <div>
+          <button v-if="(connected && state.device && state.device.deviceId === device.deviceId) || connectingTo(device)" class="btn btn-sm btn-outline-danger me-2" @click="disconnect">Disconnect</button>
+          <button class="btn btn-sm btn-outline-secondary" :disabled="connected || (connectingTo(device) && !connectStalled)" @click="connect(device)">
+            <span v-if="connectingTo(device) && !connectStalled" class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+            {{ connectingTo(device) ? (connectStalled ? 'Connecting - no response' : 'Connecting...') : 'Connect Anyway' }}
           </button>
         </div>
       </div>
     </div>
-
-    <!-- Unknown Devices Dropdown -->
-    <div v-if="sortedDevices.unknown.length" class="accordion mb-4" id="unknownDevicesAccordion">
-      <div class="accordion-item">
-        <h2 class="accordion-header" id="headingUnknown">
-          <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseUnknown" aria-expanded="false" aria-controls="collapseUnknown">
-            Unknown or Unsupported Devices ({{ sortedDevices.unknown.length }})
-          </button>
-        </h2>
-        <div id="collapseUnknown" class="accordion-collapse collapse" aria-labelledby="headingUnknown" data-bs-parent="#unknownDevicesAccordion">
-          <div class="accordion-body p-0">
-            <div class="list-group list-group-flush">
-              <div v-for="device in sortedDevices.unknown" :key="device.deviceId" class="list-group-item d-flex justify-content-between align-items-center bg-light">
-                <div>
-                  <h6 class="mb-0 text-muted">{{ device.deviceName || 'Unnamed Device' }}</h6>
-                  <small class="text-muted" style="font-size: 0.75rem;">{{ device.deviceId }}</small>
-                </div>
-                <button class="btn btn-sm btn-outline-secondary" :disabled="connected" @click="connect(device)">
-                  Connect Anyway
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <LastDeviceBar
-      :last-device="lastDevice"
-      :auto-connect="autoConnect"
-      :hide-unsupported="hideUnsupported"
-      :hidden-count="shownHiddenCount"
-      :show-hidden="showHidden"
-      :connected="connected"
-      @connect-last="connectLast"
-      @set-auto-connect="setAutoConnect"
-      @set-hide-unsupported="setHideUnsupported"
-      @toggle-show-hidden="toggleShowHidden"
-    />
-
-    <LightControls v-if="strip" :strip="strip"></LightControls>
-    <LightSync v-if="strip" :strip="strip"></LightSync>
+    <LightControls ref="lights" v-if="strip" :strip="strip" @disconnect="disconnect"></LightControls>
+    <LightSync ref="sync" v-if="strip" :strip="strip"></LightSync>
   </div>
 </template>
 
 <script>
 import LightControls from "./components/LightControls.vue";
 import LightSync from "./components/LightSync.vue";
-import LastDeviceBar from "./components/LastDeviceBar.vue";
 import Strip from "./models/Strip";
 import MockStrip from "./models/MockStrip";
 import state from "./state";
@@ -218,7 +213,6 @@ export default {
   components: {
     LightControls,
     LightSync,
-    LastDeviceBar,
   },
   data: () => {
     return {
@@ -232,6 +226,9 @@ export default {
       chooseDeviceCallback: null,
       strip: null,
       connected: false,
+      connecting: false,
+      connectStalled: false,
+      stallTimer: null,
       scanning: false,
       favorites: JSON.parse(localStorage.getItem("favorites") || "{}"),
       lastConnectedId: localStorage.getItem("lastConnectedId"),
@@ -277,14 +274,14 @@ export default {
           customName: this.favorites[device.deviceId]?.name || "",
           isFavorite: !!this.favorites[device.deviceId],
           isLastConnected: device.deviceId === this.lastConnectedId,
+          isLast: !!(this.lastDevice && this.lastDevice.deviceId === device.deviceId),
           editing: false
         };
 
-        const isGovee = device.deviceName?.toLowerCase().includes("govee") || device.deviceName?.toLowerCase().includes("h619");
-
+        // Bucket by the same support rule the main-process filter uses.
         if (enhancedDevice.isLastConnected || enhancedDevice.isFavorite) {
           pinned.push(enhancedDevice);
-        } else if (isGovee) {
+        } else if (entrySupported(device)) {
           supported.push(enhancedDevice);
         } else {
           unknown.push(enhancedDevice);
@@ -306,9 +303,11 @@ export default {
       }
     },
     async connect(device) {
-      if (this.connected) return;
+      // Stalled connects re-arm: connectStalled frees the guard and the buttons.
+      if (this.connected || (this.connecting && !this.connectStalled)) return;
       state.device = device;
-      this.connected = true;
+      this.connecting = true;
+      this.connectStalled = false;
       this.lastConnectedId = device.deviceId;
       localStorage.setItem("lastConnectedId", device.deviceId);
       localStorage.setItem("lastConnectedName", device.deviceName);
@@ -318,27 +317,76 @@ export default {
           deviceId: device.deviceId,
           deviceName: device.deviceName,
         });
-        this.refreshLastDevice();
       }
+      this.refreshLastDevice();
       if (device.mock) {
         let strip = new MockStrip({ name: device.deviceName, id: device.deviceId });
         window.strip = strip;
         this.strip = strip;
+        this.connected = true;
+        this.connecting = false;
         return;
       }
       if (ipcRenderer) ipcRenderer.send("deviceSelected", device.deviceId);
+      // Real GATT readiness is reported by awaitReady() from runRequestDevice;
+      // connected stays false until the characteristic is acquired.
+    },
+    async disconnect() {
+      if (!this.strip) return;
+      const sync = this.$refs.sync;
+      if (sync && sync.cap) sync.stopSync();
+      if (this.strip.disconnect) await this.strip.disconnect();
+      this.strip = null;
+      window.strip = null;
+      this.connected = false;
+      this.connecting = false;
+      this.connectStalled = false;
+      if (this.stallTimer) {
+        clearTimeout(this.stallTimer);
+        this.stallTimer = null;
+      }
+      state.device = null;
+    },
+    connectingTo(device) {
+      return this.connecting && !!this.state.device && this.state.device.deviceId === device.deviceId;
+    },
+    // One setTimeout for the 20 s stall deadline; no polling loop.
+    async awaitReady(strip) {
+      const stalled = new Promise((resolve) => {
+        this.stallTimer = setTimeout(() => resolve("stall"), 20000);
+      });
+      const outcome = await Promise.race([strip.readyPromise, stalled]);
+      clearTimeout(this.stallTimer);
+      this.stallTimer = null;
+      if (this.strip !== strip) return; // disconnected while connecting
+      if (outcome === true) {
+        this.connected = true;
+        this.connecting = false;
+      } else {
+        this.connectStalled = true;
+      }
     },
     async refreshLastDevice() {
       // The main process owns persistence and the `uses` counter, so read the
       // record back after each connect instead of mirroring the write here.
-      const record = ipcRenderer ? await ipcRenderer.invoke("getLastDevice") : null;
+      if (!ipcRenderer) return;
+      const record = await ipcRenderer.invoke("getLastDevice");
       if (record && record.deviceId) this.lastDevice = record;
     },
     requestDeviceOptions() {
-      return {
-        optionalServices: OPTIONAL_SERVICES,
-        acceptAllDevices: true,
-      };
+      const staged = this.lastDevice && this.autoConnect
+        && this.lastDevice.deviceName
+        && !isUnnamedName(this.lastDevice.deviceName);
+      const options = { optionalServices: OPTIONAL_SERVICES };
+      if (staged) {
+        // Pre-filter: the remembered device is the only chooser row, so the
+        // window's single click selects it; pickAuto confirms the id (deviceStore.js
+        // line 112) and the background callback resolves it.
+        options.filters = [{ namePrefix: this.lastDevice.deviceName }];
+      } else {
+        options.acceptAllDevices = true;
+      }
+      return options;
     },
     logRejection(prefix, error) {
       const message = error && error.message ? error.message : String(error);
@@ -359,6 +407,7 @@ export default {
         let strip = new Strip(device);
         window.strip = strip;
         this.strip = strip;
+        this.awaitReady(strip);
         return device;
       } catch (error) {
         this.logRejection(prefix, error);
@@ -366,15 +415,67 @@ export default {
       }
     },
     async scan() {
-      const isMock = ipcRenderer ? await ipcRenderer.invoke("isMock") : false;
+      if (this.scanning) return;
+      this.scanning = true;
+      try {
+        const isMock = ipcRenderer ? await ipcRenderer.invoke("isMock") : false;
+        if (isMock) {
+          this.devices = MOCK_DEVICES.map((device) => ({ ...device }));
+          return;
+        }
+        // F2: the scan opens the chooser, so arm the one-shot flag when
+        // auto-connect is on; the main process then picks the remembered device.
+        if (this.autoConnect && ipcRenderer) ipcRenderer.send("armAutoConnect");
+        await this.runRequestDevice("SCAN");
+      } finally {
+        this.scanning = false;
+      }
+    },
+    async startupAutoScan() {
+      // Startup auto-scan: one staged requestDevice, completed by the window's
+      // first user gesture. Web Bluetooth refuses a requestDevice with no gesture
+      // (SecurityError), so the mount-time attempt only arms the chooser options
+      // and logs AUTOSCAN REJECTED; the first window click re-runs this method
+      // and the main process auto-picks the remembered device - no Connect press.
+      if (!ipcRenderer || this.connected || this.connecting || this.scanning) return null;
+      const isMock = await ipcRenderer.invoke("isMock");
       if (isMock) {
         this.devices = MOCK_DEVICES.map((device) => ({ ...device }));
-        return;
+        const target = (this.lastDevice && this.lastDevice.deviceId
+          && this.devices.find((device) => device.deviceId === this.lastDevice.deviceId))
+          || this.devices[0];
+        if (target) await this.connect(target);
+        return target;
       }
-      // F2: the scan opens the chooser, so arm the one-shot flag when
-      // auto-connect is on; the main process then picks the remembered device.
-      if (this.autoConnect && ipcRenderer) ipcRenderer.send("armAutoConnect");
-      await this.runRequestDevice("SCAN");
+      ipcRenderer.send("armAutoConnect");
+      const device = await this.runRequestDevice("AUTOSCAN");
+      if (device) {
+        // The chooser closed with the remembered device; LightControls is mounted
+        // on `strip`, so mirror its state on the device that Govee powers on.
+        const lights = this.$refs.lights;
+        if (lights) lights.isOn = true;
+        this.markStartupConnected(device);
+        return device;
+      }
+      return null;
+    },
+    async armFirstGesture() {
+      // Mount-time staging. getScanSettings has already applied autoConnect and the
+      // remembered record (App.vue mounted, lines 533-536), so the staged options
+      // are pre-filtered to the remembered device name.
+      if (!ipcRenderer) return;
+      const isMock = await ipcRenderer.invoke("isMock");
+      if (isMock) { await this.startupAutoScan(); return; }
+      if (!this.autoConnect) return;
+      const done = await this.startupAutoScan();
+      if (done) return;
+      // One-shot first-click handler: the gesture the staged chooser needs.
+      window.addEventListener("click", () => { this.startupAutoScan(); }, { once: true });
+    },
+    markStartupConnected(device) {
+      this.lastConnectedId = device.deviceId;
+      localStorage.setItem("lastConnectedId", device.deviceId);
+      localStorage.setItem("lastConnectedName", device.deviceName);
     },
     async connectLast() {
       const isMock = ipcRenderer ? await ipcRenderer.invoke("isMock") : false;
@@ -400,6 +501,18 @@ export default {
       // process answers it with the remembered device, so no table click needed.
       if (ipcRenderer) ipcRenderer.send("armAutoConnect");
       await this.runRequestDevice("AUTOCONNECT");
+    },
+    async powerFromTray(on) {
+      // Tray power: a pure GATT write on the already-connected strip, so no user
+      // gesture is needed (unlike requestDevice). The tray tells us, we command.
+      if (!this.strip) {
+        if (ipcRenderer) ipcRenderer.send("trayNoStrip");
+        return;
+      }
+      const lights = this.$refs.lights;
+      const ok = on ? await this.strip.turnOn() : await this.strip.turnOff();
+      if (lights) lights.isOn = !!on;
+      if (lights && lights.mark) lights.mark(ok === undefined ? "sent" : "sent", on ? "turnOn" : "turnOff");
     },
     async setAutoConnect(value) {
       const on = !!value;
@@ -454,25 +567,28 @@ export default {
     }
   },
   async mounted() {
-    if (ipcRenderer) {
-      ipcRenderer.on("deviceList", (event, devices) => {
-        this.devices = devices;
-      });
-      ipcRenderer.on("hiddenCount", (event, count) => {
-        this.hiddenCount = Number(count) || 0;
-      });
-      // Tray clicks arrive before a strip is connected: tell the main process so it
-      // can show a balloon, since LightSync (the trigger owner) is not mounted yet.
-      ipcRenderer.on("tray-toggle", (event, on) => {
-        if (!this.strip) ipcRenderer.send("trayNoStrip");
-      });
-      // F1 + F4 settings load before the first scan, so the bar shows the
-      // remembered device and the table filter matches the persisted flags.
-      const record = await ipcRenderer.invoke("getLastDevice");
-      if (record && record.deviceId) this.lastDevice = record;
-      const settings = await ipcRenderer.invoke("getScanSettings");
-      this.applyScanSettings(settings);
-    }
+    if (!ipcRenderer) return;
+    ipcRenderer.on("deviceList", (event, devices) => {
+      this.devices = devices;
+    });
+    ipcRenderer.on("hiddenCount", (event, count) => {
+      this.hiddenCount = Number(count) || 0;
+    });
+    // Tray clicks arrive before a strip is connected: tell the main process so it
+    // can show a balloon, since LightSync (the trigger owner) is not mounted yet.
+    ipcRenderer.on("tray-toggle", (event, on) => {
+      if (!this.strip) ipcRenderer.send("trayNoStrip");
+    });
+    ipcRenderer.on("tray-power", (event, on) => {
+      this.powerFromTray(on);
+    });
+    // F1 + F4 settings load before the first scan, so the bar shows the
+    // remembered device and the table filter matches the persisted flags.
+    const record = await ipcRenderer.invoke("getLastDevice");
+    if (record && record.deviceId) this.lastDevice = record;
+    const settings = await ipcRenderer.invoke("getScanSettings");
+    this.applyScanSettings(settings);
+    await this.armFirstGesture();
   },
 };
 </script>
@@ -493,36 +609,6 @@ body {
   cursor: pointer;
 }
 
-.rainbow {
-  text-align: center;
-}
-.rainbow_text_animated {
-  background: linear-gradient(
-    to right,
-    #6666ff,
-    #0099ff,
-    #00ff00,
-    #ff3399,
-    #6666ff
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: rainbow_animation 3s ease-in-out infinite;
-  background-size: 400% 100%;
-}
-
-@keyframes rainbow_animation {
-  0%,
-  100% {
-    background-position: 0 0;
-  }
-
-  50% {
-    background-position: 100% 0;
-  }
-}
-
 .list-group-item {
   transition: all 0.2s ease;
 }
@@ -531,18 +617,4 @@ body {
   background-color: #f1f3f5;
 }
 
-.btn-primary {
-  background-color: #6610f2;
-  border-color: #6610f2;
-}
-
-.btn-primary:hover {
-  background-color: #520dc2;
-  border-color: #520dc2;
-}
-
-.accordion-button:not(.collapsed) {
-  background-color: #e9ecef;
-  color: #495057;
-}
 </style>

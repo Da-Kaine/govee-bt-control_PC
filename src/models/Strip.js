@@ -12,9 +12,13 @@ class Strip {
         this.currentColor = null
         this.syncMode = false
         this.segmentDuration = 0
+        this.ready = false
+        this.readyPromise = new Promise((resolve) => (this._resolveReady = resolve))
         this.createServer()
     }
     async createServer() {
+        if (this.disconnected) return
+        this.ready = false // reset on every (re)entry, incl. reconnect after a drop
         let { device } = this;
         try {
             this.server = await device.gatt.connect();
@@ -26,6 +30,8 @@ class Strip {
             this.characteristic = await this.service.getCharacteristic(
                 "00010203-0405-0607-0809-0a0b0c0d2b11"
             );
+            this.ready = true
+            this._resolveReady(true)
         } catch (ex) {
             console.log(`[CreateServer]: Error creating server`, ex)
             await sleep(100)
@@ -98,14 +104,9 @@ class Strip {
      * @param {Number} value  brightness 0 -100
      */
     async setBrightness(value) {
-        //convert to  8 bit - previously Math.floor(value / 100 * 255)
-        let eightbit = Math.floor(value / 100 * 100)
-        let hex = eightbit.toString(16).padStart(2, '0')
-
-        let hexBytes = `3304${hex}00000000000000000000000000000000`
-        hexBytes += this.getChecksum(hexBytes)
-        await this.runStringCommand(hexBytes)
-        return hexBytes
+        const packet = brightnessPacket(value)
+        await this.runStringCommand(commands.convert(packet))
+        return packet
     }
     async setColor(hexColor) {
         await this.setColorMode()
@@ -138,6 +139,20 @@ class Strip {
     stopSync() {
         this.syncMode = false
     }
+    async disconnect() {
+        this.syncMode = false
+        this.disconnected = true
+        this.ready = false
+        const server = this.server
+        this.server = null
+        if (server && typeof server.disconnect === 'function') {
+            try { server.disconnect() } catch (e) { console.log('[disconnect]', e) }
+        }
+        this.characteristic = null
+        this.colorMode = false
+        this.currentColor = null
+        this.polling = false
+    }
     async consumeSegData() {
         let cap = window.cap
         this.syncMode = true
@@ -165,6 +180,7 @@ class Strip {
         return xor.toString(16).padStart(2, '0')
     }
     async runStringCommand(string) {
+        if (this.disconnected || !this.characteristic) return
         await this.characteristic.writeValueWithoutResponse(commands.convert(string));
     }
 }
@@ -232,5 +248,30 @@ let commands = {
     }
 
 }
+
+// === BEGIN PURE (scripts/harness-brightness.cjs extracts this block verbatim) ===
+// Brightness byte builder for the Govee 0x3304 command. value is 0-100 percent, the
+// byte on the wire is 0-255, so 100% must send byte ff. Pure: no electron, no Bluetooth.
+function getChecksum(bytes) {
+  let numChunks = bytes.length / 2
+  let xor = "00"
+  for (let i = 0; i < numChunks; i++) {
+    let chunk = bytes.slice(i * 2, (i + 1) * 2)
+    const buf1 = Buffer.from(xor, "hex")
+    const buf2 = Buffer.from(chunk, "hex")
+    const bufResult = buf1.map((b, i) => b ^ buf2[i])
+    xor = bufResult.toString("hex")
+  }
+  return xor
+}
+
+function brightnessPacket(value) {
+  const v = Math.min(100, Math.max(0, Math.floor(value)))
+  const eightbit = Math.floor(v / 100 * 255)
+  const hex = eightbit.toString(16).padStart(2, "0")
+  const body = `3304${hex}00000000000000000000000000000000`
+  return body + getChecksum(body)
+}
+// === END PURE ===
 
 export default Strip

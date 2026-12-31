@@ -187,9 +187,54 @@ async function main() {
     try { return JSON.parse(fs.readFileSync(recordPath(), 'utf8')).deviceId === REMEMBERED } catch (e) { return false }
   })())
 
+  // ---- v1.1.1 legacy migration: rename moved userData %APPDATA%\rgb ->
+  // %APPDATA%\govee-bt-control-pc; migrate() copies the legacy record in, never moves
+  // or deletes it. RGB_LEGACY_USER_DATA pins the legacy dir for these checks. ----
+  check('migrate exported from deviceStore', typeof store.migrate === 'function',
+    { type: typeof store.migrate })
+
+  const legacyDir = path.join(tmpDir, 'legacy-rgb')
+  fs.mkdirSync(legacyDir, { recursive: true })
+  process.env.RGB_LEGACY_USER_DATA = legacyDir
+  const legacyFile = path.join(legacyDir, 'lastDevice.json')
+  const LEGACY = { deviceId: REMEMBERED, deviceName: 'ihoment_H6181_B4F7', uses: 7, autoConnect: true }
+
+  // (a) current record missing + valid legacy record -> copy happens
+  fs.rmSync(recordPath(), { force: true })
+  fs.writeFileSync(legacyFile, JSON.stringify(LEGACY))
+  const mA = store.migrate()
+  check('(a) migrate copies legacy record when current record is missing',
+    mA === true && jsonEq(load(), LEGACY), { mA, current: load() })
+
+  // (c) copy, never move: legacy file survives the migration untouched
+  check('(c) migrate never deletes the legacy file',
+    fs.existsSync(legacyFile) && jsonEq(JSON.parse(fs.readFileSync(legacyFile, 'utf8')), LEGACY),
+    { legacyFile })
+
+  // (b) both exist -> current record wins, unchanged
+  const currentBefore = fs.readFileSync(recordPath(), 'utf8')
+  fs.writeFileSync(legacyFile, JSON.stringify({ deviceId: 'OTHER:BB:CC:DD:EE:FF', uses: 99 }))
+  const mB = store.migrate()
+  check('(b) current record wins when both current and legacy exist',
+    mB === false && fs.readFileSync(recordPath(), 'utf8') === currentBefore && jsonEq(load(), LEGACY),
+    { mB })
+
+  // (d) corrupt legacy + missing current -> current state unchanged, no throw
+  fs.rmSync(recordPath(), { force: true })
+  fs.writeFileSync(legacyFile, '{{{ corrupt')
+  let mD = null
+  let dThrew = false
+  try { mD = store.migrate() } catch (e) { dThrew = true }
+  check('(d) corrupt legacy file leaves current state unchanged, no throw',
+    !dThrew && mD === false && !fs.existsSync(recordPath()) && load() === null, { dThrew, mD })
+
+  delete process.env.RGB_LEGACY_USER_DATA
+
   // ---- wiring: src/background.js text assertions (spec forbids re-export) ----
   const bg = fs.existsSync(bgPath) ? fs.readFileSync(bgPath, 'utf8') : ''
   check('background.js requires ./deviceStore', /require\(\s*['"]\.\/deviceStore['"]\)/.test(bg))
+  check('background.js runs deviceStore.migrate() at app ready',
+    /app\.on\(\s*['"]ready['"]/.test(bg) && /deviceStore\.migrate\(\)/.test(bg))
 
   const channels = {
     getLastDevice: /ipcMain\.handle\(\s*['"]getLastDevice['"]/.test(bg),
@@ -216,18 +261,58 @@ async function main() {
   check('handler sends hiddenCount (revealed-hidden count)',
     /send\(\s*['"]hiddenCount['"]/.test(body))
 
-  // ---- renderer: src/App.vue + LastDeviceBar.vue ----
+  // ---- renderer: src/App.vue ----
   const appVue = fs.existsSync(appVuePath) ? fs.readFileSync(appVuePath, 'utf8') : ''
-  const bar = fs.existsSync(barPath) ? fs.readFileSync(barPath, 'utf8') : ''
   check('App.vue sends rememberDevice on connect',
     /ipcRenderer\.send\(\s*['"]rememberDevice['"]/.test(appVue))
   check('App.vue sends armAutoConnect',
     /ipcRenderer\.send\(\s*['"]armAutoConnect['"]/.test(appVue))
-  check('App.vue renders a last-device control (LastDeviceBar) with a CONNECT LAST button',
-    /<LastDeviceBar/.test(appVue) && /CONNECT LAST/i.test(bar + appVue),
-    { barExists: fs.existsSync(barPath) })
+  check('App.vue stages a startup auto-scan completed by the first window gesture',
+    appVue.includes('async startupAutoScan()') && appVue.includes('await this.armFirstGesture();')
+      && appVue.includes('window.addEventListener("click"') && appVue.includes('namePrefix'),
+    { staged: appVue.includes('async startupAutoScan()') })
+  check('App.vue renders a (Last used) row in the list',
+    appVue.includes('last-used-badge') && appVue.includes('(Last used)'))
+  check('App.vue has an expander row',
+    appVue.includes('hidden-expander') && appVue.includes('toggleShowHidden') && !appVue.includes('LastDeviceBar'))
   check('App.vue pulls record + settings via getLastDevice/getScanSettings',
     /invoke\(\s*['"]getLastDevice['"]/.test(appVue) && /invoke\(\s*['"]getScanSettings['"]/.test(appVue))
+
+  // v1.1.3: sortedDevices() buckets supported/unknown via the shared support rule
+  // (entrySupported), not a goovee/h619 name substring that misfiled ihoment_H6181 strips.
+  const sortedBody = /sortedDevices\s*\(\s*\)\s*\{[\s\S]*?return\s*\{\s*pinned,\s*supported,\s*unknown\s*\};/.exec(appVue)
+  check('App.vue sortedDevices buckets via entrySupported (support rule)',
+    !!sortedBody
+      && /entrySupported\(device\)/.test(sortedBody[0])
+      && /supported\.push\(enhancedDevice\)/.test(sortedBody[0])
+      && /unknown\.push\(enhancedDevice\)/.test(sortedBody[0]),
+    { sortedBodyFound: !!sortedBody })
+  check('App.vue no longer classifies devices by goovee/h619 name substring',
+    !/isGovee/.test(appVue)
+      && !/includes\(\s*['"]govee['"]\s*\)/.test(appVue)
+      && !/includes\(\s*['"]h619['"]\s*\)/.test(appVue))
+
+  // v1.1.10: scanned rows carry isLast so the (Last used) badge renders beside scanned names.
+  check('App.vue sets isLast on scanned devices from lastDevice (badge in scanned rows)',
+    appVue.includes('isLast: !!(this.lastDevice && this.lastDevice.deviceId === device.deviceId),'))
+
+  // ---- T6: the app fits the 786x543 client viewport ----
+  const cssPath = path.join(root, 'src', 'paper-light.css')
+  const lcPath = path.join(root, 'src', 'components', 'LightControls.vue')
+  const lsPath = path.join(root, 'src', 'components', 'LightSync.vue')
+  const cssText = fs.existsSync(cssPath) ? fs.readFileSync(cssPath, 'utf8') : ''
+  const lcText = fs.existsSync(lcPath) ? fs.readFileSync(lcPath, 'utf8') : ''
+  const lsText = fs.existsSync(lsPath) ? fs.readFileSync(lsPath, 'utf8') : ''
+  check('paper-light.css stops page scrolling (html, body overflow hidden)',
+    /html,\s*body\s*\{[^}]*overflow:\s*hidden/.test(cssText))
+  check('paper-light.css caps the device list (.list-group max-height 150 + overflow-y auto)',
+    /\.list-group\s*\{[^}]*max-height:\s*150px[^}]*overflow-y:\s*auto/.test(cssText))
+  check('App.vue shell layout: container drops mt-4, list drops mb-4, uses ui-shell',
+    !appVue.includes('container mt-4') && !appVue.includes('list-group shadow-sm mb-4') && appVue.includes('ui-shell'))
+  check('LightControls mode groups are single-row (two flex-nowrap groups, no flex-wrap)',
+    (lcText.match(/class="btn-group flex-nowrap/g) || []).length === 2 && !lcText.includes('btn-group flex-wrap'))
+  check('LightSync Video Sync body defaults collapsed',
+    /id="collapse-collapsed"\s+class="collapse"/.test(lsText) && !lsText.includes('class="collapse show"'))
 
   const allOk = results.every((r) => r.ok)
   console.log(JSON.stringify({ allOk, results }))
