@@ -1,5 +1,5 @@
 <template>
-  <div class="card mt-3 mb-3">
+  <div class="card sync-card">
     <h5 class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
       <div
         class="collapsed d-block cursor-pointer flex-grow-1"
@@ -15,12 +15,11 @@
     </h5>
     <div
       id="collapse-collapsed"
-      class="collapse show"
+      class="collapse"
       aria-labelledby="heading-collapsed"
     >
       <div class="card-body">
-        <video class="float-end" src=""></video>
-        <div class="m-3">
+        <div class="sync-block">
           <p>Use this to identify strip segments</p>
           <div class="btn-group" role="group" aria-label="Scenes">
             <button
@@ -35,7 +34,7 @@
           </div>
         </div>
 
-        <select class="m-3" v-model="screenId">
+        <select class="sync-screen-select" v-model="screenId">
           <option value="null">Select Screen</option>
           <option v-for="screen in screens" :key="screen.id" :value="screen.id">
             {{ screen.name }}
@@ -69,11 +68,9 @@
             Segments format: 1,2,3,4
             <span class="badge bg-success">{{ segCheck.count }} segments mapped</span>
           </p>
-          <div class="row g-3 align-items-center mb-2">
-            <div class="col-2">
+          <div class="row g-1 align-items-center mb-1">
+            <div class="col-6 d-flex align-items-center gap-1">
               <label for="top-segments" class="col-form-label fw-bold">Top</label>
-            </div>
-            <div class="col-auto">
               <input
                 type="text"
                 id="top-segments"
@@ -81,19 +78,12 @@
                 class="form-control form-control-sm"
                 aria-describedby="topHelp"
               />
-            </div>
-            <div class="col-auto">
               <span id="topHelp" class="form-text small">
                 Left to right
               </span>
             </div>
-          </div>
-
-          <div class="row g-3 align-items-center mb-2">
-            <div class="col-2">
+            <div class="col-6 d-flex align-items-center gap-1">
               <label for="bottom-segments" class="col-form-label fw-bold">Bottom</label>
-            </div>
-            <div class="col-auto">
               <input
                 type="text"
                 id="bottom-segments"
@@ -101,19 +91,15 @@
                 class="form-control form-control-sm"
                 aria-describedby="bottomHelp"
               />
-            </div>
-            <div class="col-auto">
               <span id="bottomHelp" class="form-text small">
                 Left to right
               </span>
             </div>
           </div>
 
-          <div class="row g-3 align-items-center mb-2">
-            <div class="col-2">
+          <div class="row g-1 align-items-center mb-1">
+            <div class="col-6 d-flex align-items-center gap-1">
               <label for="left-segments" class="col-form-label fw-bold">Left</label>
-            </div>
-            <div class="col-auto">
               <input
                 type="text"
                 id="left-segments"
@@ -121,19 +107,12 @@
                 class="form-control form-control-sm"
                 aria-describedby="leftHelp"
               />
-            </div>
-            <div class="col-auto">
               <span id="leftHelp" class="form-text small">
                 Top to bottom
               </span>
             </div>
-          </div>
-
-          <div class="row g-3 align-items-center mb-3">
-            <div class="col-2">
+            <div class="col-6 d-flex align-items-center gap-1">
               <label for="right-segments" class="col-form-label fw-bold">Right</label>
-            </div>
-            <div class="col-auto">
               <input
                 type="text"
                 id="right-segments"
@@ -141,8 +120,6 @@
                 class="form-control form-control-sm"
                 aria-describedby="rightHelp"
               />
-            </div>
-            <div class="col-auto">
               <span id="rightHelp" class="form-text small">
                 Top to bottom
               </span>
@@ -357,9 +334,6 @@ export default {
 <style scoped>
 #heading-collapsed:hover {
   color: #2f5d43;
-}
-video {
-  max-width: 200px;
 }
 .segment-ok {
   color: var(--sage-text);

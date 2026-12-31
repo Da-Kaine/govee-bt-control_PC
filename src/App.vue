@@ -1,26 +1,18 @@
 <template>
-  <div class="container mt-4">
+  <div class="container ui-shell">
     <h1 class="text-center app-title">Govee BT RGB Control PC</h1>
-    <div class="text-center app-version">GBRCP</div>
-    <div class="text-center app-version">v1.1.10</div>
+    <div class="text-center app-version">GBRCP v1.1.12</div>
 
-    <div class="card mb-4 shadow-sm border-0 bg-light">
+    <div class="card help-card shadow-sm border-0 bg-light">
       <div class="card-body">
-        <div class="help">
-          <p class="mb-2">
-            This software has been tested on H619E, your mileage may vary. This is not the official control software and is in no way associated with Govee. This software is provided as is with no guarantees and using it may void your warranty; please proceed with caution.
-          </p>
-          <ul class="text-muted small">
-            <li>This software requires Bluetooth connectivity and your PC should be in close range with the strip controller.</li>
-            <li>Click scan to connect to your LED strip.</li>
-            <li>Note that the LED strip controller can only connect to one device via Bluetooth. You may have to turn off Bluetooth on your phone so as to disconnect your phone from the LED controller and make the controller discoverable on PC.</li>
-          </ul>
-          <button @click="openHelp" class="btn btn-sm btn-outline-secondary float-end">Documentation</button>
+        <div class="help d-flex justify-content-between align-items-center gap-2">
+          <p class="mb-0">Tested on H619E; not official Govee software, use at your own risk. The strip pairs with one device, so switch Bluetooth off on your phone before scanning.</p>
+          <button @click="openHelp" class="btn btn-sm btn-outline-secondary">Documentation</button>
         </div>
       </div>
     </div>
 
-    <div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex justify-content-between align-items-center devices-head">
       <h2 class="h4 mb-0 fw-bold">Devices</h2>
       <span v-if="connected && state.device" class="badge bg-success me-2">Connected: {{ state.device.customName || state.device.deviceName }}</span><span v-else-if="connectStalled && state.device" class="badge bg-warning text-dark me-2">Connecting - no response from {{ state.device.customName || state.device.deviceName }}</span><span v-else-if="connecting && state.device" class="badge bg-warning text-dark me-2"><span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Connecting: {{ state.device.customName || state.device.deviceName }}</span><span v-else class="badge bg-secondary me-2">Not connected</span>
       <button @click="scan" class="btn btn-primary px-4 shadow-sm rounded-pill" :disabled="scanning">
@@ -31,21 +23,23 @@
         <input class="form-check-input" type="checkbox" id="auto-connect-check" :checked="autoConnect" @change="setAutoConnect($event.target.checked)" />
         <label class="form-check-label small text-muted" for="auto-connect-check">Auto-connect</label>
       </div>
+      <div class="form-check form-switch ms-3 mb-0">
+        <input class="form-check-input" type="checkbox" id="show-all-check" :checked="!hideUnsupported" @change="setHideUnsupported(!$event.target.checked)" />
+        <label class="form-check-label small text-muted" for="show-all-check">Show all devices</label>
+      </div>
     </div>
 
-    <div class="list-group shadow-sm mb-4">
+    <div class="list-group shadow-sm">
       <!-- Pinned / Last Connected / Favorites -->
       <div v-for="device in sortedDevices.pinned" :key="device.deviceId" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center border-primary border-start border-4" :class="{'opacity-75 bg-light': device.isOffline}">
-        <div>
-          <div class="d-flex align-items-center">
-            <span class="badge bg-primary me-2">{{ device.isLastConnected ? 'Last Connected' : 'Favorite' }}</span>
-            <span v-if="device.isOffline" class="badge bg-secondary me-2">Offline</span>
-            <h5 class="mb-1">
-              <input v-if="editingId === device.deviceId" v-model="tempCustomName" @blur="saveName(device)" @keyup.enter="saveName(device)" class="form-control form-control-sm d-inline-block w-auto" autofocus />
-              <span v-else @click="editName(device)" class="cursor-pointer" title="Click to rename">{{ device.customName || device.deviceName }}</span>
-              <span v-if="device.isLast" class="last-used-badge ms-2">(Last used)</span>
-            </h5>
-          </div>
+        <div class="dev-line">
+          <span class="badge bg-primary me-2">{{ device.isLastConnected ? 'Last Connected' : 'Favorite' }}</span>
+          <span v-if="device.isOffline" class="badge bg-secondary me-2">Offline</span>
+          <h5 class="mb-0">
+            <input v-if="editingId === device.deviceId" v-model="tempCustomName" @blur="saveName(device)" @keyup.enter="saveName(device)" class="form-control form-control-sm d-inline-block w-auto" autofocus />
+            <span v-else @click="editName(device)" class="cursor-pointer" title="Click to rename">{{ device.customName || device.deviceName }}</span>
+            <span v-if="device.isLast" class="last-used-badge ms-2">(Last used)</span>
+          </h5>
           <small class="text-muted">{{ device.deviceId }}</small>
         </div>
         <div>
@@ -65,8 +59,8 @@
 
       <!-- Other Supported Devices -->
       <div v-for="device in sortedDevices.supported" :key="device.deviceId" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
-        <div>
-          <h5 class="mb-1">
+        <div class="dev-line">
+          <h5 class="mb-0">
             <input v-if="editingId === device.deviceId" v-model="tempCustomName" @blur="saveName(device)" @keyup.enter="saveName(device)" class="form-control form-control-sm d-inline-block w-auto" autofocus />
             <span v-else @click="editName(device)" class="cursor-pointer" title="Click to rename">{{ device.customName || device.deviceName }}</span>
             <span v-if="device.isLast" class="last-used-badge ms-2">(Last used)</span>
@@ -87,8 +81,8 @@
 
       <!-- Remembered device, not in this scan -->
       <div v-if="lastDevice && lastDevice.deviceId && !devices.some(d => d.deviceId === lastDevice.deviceId)" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center opacity-75 bg-light">
-        <div>
-          <h5 class="mb-1">{{ lastDevice.deviceName }} <span class="last-used-badge ms-2">(Last used)</span></h5>
+        <div class="dev-line">
+          <h5 class="mb-0">{{ lastDevice.deviceName }} <span class="last-used-badge ms-2">(Last used)</span></h5>
           <small class="text-muted">{{ lastDevice.deviceId }}</small>
         </div>
         <div>
@@ -96,11 +90,11 @@
         </div>
       </div>
 
-      <button v-if="sortedDevices.unknown.length" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center text-muted" id="hidden-expander" @click="toggleShowHidden">
+      <button v-if="hideUnsupported && sortedDevices.unknown.length" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center text-muted" id="hidden-expander" @click="toggleShowHidden">
         <span>{{ showHidden ? '▲' : '▼' }} Hidden devices - Unknown or Unsupported ({{ sortedDevices.unknown.length }})</span>
       </button>
-      <div v-for="device in (showHidden ? sortedDevices.unknown : [])" :key="device.deviceId" class="list-group-item d-flex justify-content-between align-items-center bg-light">
-        <div>
+      <div v-for="device in ((showHidden || !hideUnsupported) ? sortedDevices.unknown : [])" :key="device.deviceId" class="list-group-item d-flex justify-content-between align-items-center bg-light">
+        <div class="dev-line">
           <h6 class="mb-0 text-muted">{{ device.deviceName || 'Unnamed Device' }}</h6>
           <small class="text-muted" style="font-size: 0.75rem;">{{ device.deviceId }}</small>
         </div>
@@ -623,18 +617,4 @@ body {
   background-color: #f1f3f5;
 }
 
-.btn-primary {
-  background-color: #6610f2;
-  border-color: #6610f2;
-}
-
-.btn-primary:hover {
-  background-color: #520dc2;
-  border-color: #520dc2;
-}
-
-.accordion-button:not(.collapsed) {
-  background-color: #e9ecef;
-  color: #495057;
-}
 </style>

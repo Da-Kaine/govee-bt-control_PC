@@ -1,8 +1,8 @@
 <template>
   <!-- create bootstrap card with -->
-  <div class="card">
+  <div class="card controls-card">
     <div class="card-body">
-      <div class="d-flex justify-content-between align-items-center mb-4">
+      <div class="d-flex justify-content-between align-items-center controls-head">
         <h5 class="card-title mb-0">
           Controls: <span class="text-primary">{{ strip.device.name }}</span>
         </h5>
@@ -18,9 +18,9 @@
         </div>
       </div>
 
-      <div class="row mb-4">
+      <div class="row g-2 align-items-end color-row">
         <div class="col-md-6">
-          <div class="form-group mb-3">
+          <div class="form-group">
             <label class="form-label fw-bold section-label">Color</label>
             <div>
               <input type="input" class="color-picker" value="#FF0000" name="color" />
@@ -28,18 +28,18 @@
           </div>
         </div>
         <div class="col-md-6">
-          <div class="form-group mb-3">
+          <div class="form-group">
             <label class="form-label fw-bold section-label">Brightness: {{ brightness }}%</label>
             <vue-slider @change="brightnessChange" v-model="brightness" :tooltip="'always'" />
           </div>
         </div>
       </div>
 
-      <div class="mb-3 text-muted">Command status: {{ statusText }}</div>
+      <div class="status-line text-muted">Command status: {{ statusText }}</div>
 
-      <div class="mb-4">
+      <div class="mode-block">
         <label class="form-label fw-bold d-block section-label">Music Modes</label>
-        <div class="btn-group flex-wrap" role="group" aria-label="Music Modes">
+        <div class="btn-group flex-nowrap mode-row" role="group" aria-label="Music Modes">
           <button
             v-for="(music, index) in musicColors"
             :key="index"
@@ -53,9 +53,9 @@
         </div>
       </div>
 
-      <div class="mb-4">
+      <div class="mode-block">
         <label class="form-label fw-bold d-block section-label">Scenes</label>
-        <div class="btn-group flex-wrap" role="group" aria-label="Scenes">
+        <div class="btn-group flex-nowrap mode-row" role="group" aria-label="Scenes">
           <button
             v-for="(scene, index) in scenes"
             :key="index"
@@ -70,7 +70,7 @@
       </div>
       <!-- custom commands -->
 
-      <div class="row">
+      <div class="row g-2 align-items-center command-row">
         <div class="col-4">
           <small>
             Send Custom Commands eg:
@@ -86,11 +86,12 @@
             v-model="customCommand"
             class="form-control"
             id="inputPassword2"
+            style="width: 240px"
             placeholder="Hex Code Command"
           />
         </div>
         <div class="col-auto">
-          <button @click="sendCustomCommand" class="btn btn-primary mb-3">
+          <button @click="sendCustomCommand" class="btn btn-primary">
             Send Command
           </button>
         </div>

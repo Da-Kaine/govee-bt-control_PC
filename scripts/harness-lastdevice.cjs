@@ -296,6 +296,24 @@ async function main() {
   check('App.vue sets isLast on scanned devices from lastDevice (badge in scanned rows)',
     appVue.includes('isLast: !!(this.lastDevice && this.lastDevice.deviceId === device.deviceId),'))
 
+  // ---- T6: the app fits the 786x543 client viewport ----
+  const cssPath = path.join(root, 'src', 'paper-light.css')
+  const lcPath = path.join(root, 'src', 'components', 'LightControls.vue')
+  const lsPath = path.join(root, 'src', 'components', 'LightSync.vue')
+  const cssText = fs.existsSync(cssPath) ? fs.readFileSync(cssPath, 'utf8') : ''
+  const lcText = fs.existsSync(lcPath) ? fs.readFileSync(lcPath, 'utf8') : ''
+  const lsText = fs.existsSync(lsPath) ? fs.readFileSync(lsPath, 'utf8') : ''
+  check('paper-light.css stops page scrolling (html, body overflow hidden)',
+    /html,\s*body\s*\{[^}]*overflow:\s*hidden/.test(cssText))
+  check('paper-light.css caps the device list (.list-group max-height 150 + overflow-y auto)',
+    /\.list-group\s*\{[^}]*max-height:\s*150px[^}]*overflow-y:\s*auto/.test(cssText))
+  check('App.vue shell layout: container drops mt-4, list drops mb-4, uses ui-shell',
+    !appVue.includes('container mt-4') && !appVue.includes('list-group shadow-sm mb-4') && appVue.includes('ui-shell'))
+  check('LightControls mode groups are single-row (two flex-nowrap groups, no flex-wrap)',
+    (lcText.match(/class="btn-group flex-nowrap/g) || []).length === 2 && !lcText.includes('btn-group flex-wrap'))
+  check('LightSync Video Sync body defaults collapsed',
+    /id="collapse-collapsed"\s+class="collapse"/.test(lsText) && !lsText.includes('class="collapse show"'))
+
   const allOk = results.every((r) => r.ok)
   console.log(JSON.stringify({ allOk, results }))
   try { fs.rmSync(tmpDir, { recursive: true, force: true }) } catch (e) { /* scratch GC handles it */ }
