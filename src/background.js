@@ -143,6 +143,7 @@ app.on('activate', () => {
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 app.on('ready', async () => {
+  deviceStore.migrate() // v1.1.1: one-time copy of legacy %APPDATA%\rgb lastDevice.json
   if (isDevelopment && !process.env.IS_TEST) {
     // Install Vue Devtools
     try {

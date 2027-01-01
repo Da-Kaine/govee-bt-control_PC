@@ -14,13 +14,14 @@
           <button v-if="isOn" @click="turnOff" class="btn btn-danger shadow-sm">
             Turn Off
           </button>
+          <button @click="$emit('disconnect')" class="btn btn-outline-danger shadow-sm ms-2">Disconnect</button>
         </div>
       </div>
 
       <div class="row mb-4">
         <div class="col-md-6">
           <div class="form-group mb-3">
-            <label class="form-label fw-bold">Color</label>
+            <label class="form-label fw-bold section-label">Color</label>
             <div>
               <input type="input" class="color-picker" value="#FF0000" name="color" />
             </div>
@@ -28,14 +29,14 @@
         </div>
         <div class="col-md-6">
           <div class="form-group mb-3">
-            <label class="form-label fw-bold">Brightness: {{ brightness }}%</label>
+            <label class="form-label fw-bold section-label">Brightness: {{ brightness }}%</label>
             <vue-slider @change="brightnessChange" v-model="brightness" :tooltip="'always'" />
           </div>
         </div>
       </div>
 
       <div class="mb-4">
-        <label class="form-label fw-bold d-block">Music Modes</label>
+        <label class="form-label fw-bold d-block section-label">Music Modes</label>
         <div class="btn-group flex-wrap" role="group" aria-label="Music Modes">
           <button
             v-for="(music, index) in musicColors"
@@ -50,7 +51,7 @@
       </div>
 
       <div class="mb-4">
-        <label class="form-label fw-bold d-block">Scenes</label>
+        <label class="form-label fw-bold d-block section-label">Scenes</label>
         <div class="btn-group flex-wrap" role="group" aria-label="Scenes">
           <button
             v-for="(scene, index) in scenes"
@@ -107,6 +108,7 @@ export default {
   components: {
     VueSlider,
   },
+  emits: ['disconnect'],
   data: () => {
     return {
       isOn: false,
@@ -163,7 +165,8 @@ export default {
 
 <style>
 .pcr-button {
-  box-shadow: 1px 1px 4px 1px #4b4b4b;
+  border: 1px solid #d9d9d4;
+  border-radius: 8px;
 }
 .pickr {
   display: inline;

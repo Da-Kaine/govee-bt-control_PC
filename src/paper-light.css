@@ -1,0 +1,216 @@
+/* Paper Light theme — design language copied from t5-paper-light.html.
+   Imported after bootstrap in main.js so these rules win the cascade. */
+:root {
+  --paper-bg: #fafaf8;
+  --paper-panel: #ffffff;
+  --paper-hairline: #e6e6e2;
+  --paper-ink: #2b2b2b;
+  --paper-ink-strong: #1f1f1f;
+  --paper-muted: #9a9a94;
+  --sage: #5a8f66;
+  --sage-text: #2f5d43;
+  --sage-fill: #7ba386;
+  --sage-pill: #f1f6f2;
+  --sage-pill-border: #cddbd2;
+  --sage-pill-text: #46614a;
+}
+
+html,
+body {
+  background: var(--paper-bg);
+  color: var(--paper-ink);
+}
+
+.app-title {
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--paper-ink-strong);
+}
+
+.app-version {
+  font-size: 12px;
+  color: var(--paper-muted);
+  margin-top: 4px;
+}
+
+.help {
+  background: var(--paper-panel);
+  border: 1px solid var(--paper-hairline);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 13px;
+  color: #6b6b6b;
+}
+
+/* Panels */
+.card {
+  background: var(--paper-panel);
+  border: 1px solid var(--paper-hairline);
+  border-radius: 10px;
+}
+
+.card-header {
+  background: var(--paper-panel);
+  border-bottom: 1px solid var(--paper-hairline);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--paper-muted);
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+}
+
+/* Ghost buttons; sage outline for primary actions */
+.btn {
+  border: 1px solid #d9d9d4;
+  border-radius: 8px;
+  background: var(--paper-panel);
+  color: #3b3b3b;
+  font-size: 13px;
+}
+
+.btn.btn-primary,
+.btn.btn-success,
+.btn.btn-danger,
+.btn.btn-dark {
+  border-color: var(--sage);
+  background: var(--paper-panel);
+  color: var(--sage-text);
+}
+
+.btn.btn-primary:hover,
+.btn.btn-success:hover,
+.btn.btn-danger:hover,
+.btn.btn-dark:hover {
+  background: var(--sage-pill);
+  color: var(--sage-text);
+}
+
+.btn.btn-secondary {
+  color: #3b3b3b;
+}
+
+.btn.btn-secondary:hover {
+  background: #f6f6f4;
+  color: #3b3b3b;
+}
+
+.btn.btn-link {
+  border-color: transparent;
+  color: var(--sage-text);
+}
+
+.btn.disabled,
+.btn:disabled {
+  opacity: 0.5;
+}
+
+/* Status pills / tags */
+.badge {
+  font-weight: 500;
+}
+
+.badge.bg-success {
+  background: var(--sage-pill);
+  border: 1px solid var(--sage-pill-border);
+  border-radius: 14px;
+  color: var(--sage-pill-text);
+  font-size: 10px;
+  letter-spacing: 1.2px;
+  padding: 4px 10px;
+}
+
+.badge.bg-secondary {
+  background: #f6f6f4;
+  border: 1px solid var(--paper-hairline);
+  border-radius: 14px;
+  color: var(--paper-muted);
+  font-size: 10px;
+  padding: 4px 10px;
+}
+
+/* Last-device bar reads as the sage status pill from the mockup */
+.last-device-bar {
+  background: var(--sage-pill);
+  border-color: var(--sage-pill-border);
+  color: var(--sage-pill-text);
+}
+
+/* Section labels: muted uppercase small-caps */
+.section-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--paper-muted);
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+}
+
+/* Tables */
+.table {
+  --bs-table-bg: transparent;
+  --bs-table-border-color: #ececec;
+  --bs-table-hover-bg: #f7f7f4;
+  --bs-table-striped-bg: #f7f7f4;
+  font-size: 13px;
+}
+
+.table thead th {
+  font-size: 11px;
+  color: var(--paper-muted);
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--paper-hairline);
+}
+
+.table tbody tr {
+  border-bottom: 1px solid #ececec;
+}
+
+/* Inputs */
+.form-control,
+.form-select {
+  border: 1px solid #d9d9d4;
+  border-radius: 8px;
+  background: var(--paper-panel);
+  color: var(--paper-ink);
+  font-size: 13px;
+}
+
+.form-check-input:checked {
+  background-color: var(--sage);
+  border-color: var(--sage);
+}
+
+/* Sliders: hairline track, sage fill, white knob */
+.vue-slider-rail {
+  background: var(--paper-hairline);
+  border-radius: 4px;
+}
+
+.vue-slider-process {
+  background: var(--sage-fill);
+}
+
+.vue-slider-dot-handle {
+  background: var(--paper-panel);
+  border: 2px solid var(--sage-fill);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+.vue-slider-dot-tooltip-inner {
+  background: var(--sage-pill-text);
+  border-color: var(--sage-pill-text);
+  font-size: 12px;
+}
+
+/* Color picker swatch */
+.pcr-button {
+  border: 1px solid #d9d9d4;
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+#color-viewer {
+  border: 1px solid #d9d9d4;
+  border-radius: 8px;
+  background: var(--paper-panel);
+}
